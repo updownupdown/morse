@@ -43,11 +43,13 @@ export const useCharQueue = ({
     wordBreakTimeoutRef.current = null;
   };
 
-  // Call when the key goes quiet; cancelled by the next element
-  const startCharBreakTimeout = () => {
+  // Call when the key goes quiet (or, if it went quiet a little earlier,
+  // say how long ago); cancelled by the next element
+  const startCharBreakTimeout = (quietForMs = 0) => {
     stopCharBreakTimeout();
 
-    const { charBreak, wordBreak } = gapsRef.current;
+    const { wordBreak } = gapsRef.current;
+    const charBreak = Math.max(gapsRef.current.charBreak - quietForMs, 0);
 
     charBreakTimeoutRef.current = window.setTimeout(() => {
       const code = queueRef.current;
@@ -68,7 +70,7 @@ export const useCharQueue = ({
       if (onWordGap) {
         wordBreakTimeoutRef.current = window.setTimeout(() => {
           callbacksRef.current.onWordGap?.();
-        }, wordBreak - charBreak);
+        }, wordBreak - gapsRef.current.charBreak);
       }
     }, charBreak);
   };

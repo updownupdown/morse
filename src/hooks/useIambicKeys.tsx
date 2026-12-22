@@ -1,283 +1,160 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { KeyTypes, MorseContext, Setting } from "../context/MorseContext";
+import {
+  KeyTypes,
+  Menus,
+  MorseContext,
+  Setting,
+} from "../context/MorseContext";
 import { maxCodeLength } from "../data/alphaToMorse";
 import { KeyInputProps, useCharQueue } from "./useCharQueue";
 import { MorseChar } from "../components/MorseChar";
 import { useAudioContext } from "../context/AudioContext";
+import { Keyer, KeyerMode, Paddle } from "../morse/keyer";
 
-type PressedState = {
-  dit?: number;
-  dah?: number;
-  squeezed: boolean;
+const keyerModes: Partial<Record<KeyTypes, KeyerMode>> = {
+  [KeyTypes.IambicA]: "iambicA",
+  [KeyTypes.IambicB]: "iambicB",
+  [KeyTypes.Ultimatic]: "ultimatic",
 };
 
-type KeyType = "dit" | "dah";
-
-function getOtherKeyType(keyType: KeyType) {
-  return keyType === "dit" ? "dah" : "dit";
+// Typing in a field shouldn't key anything
+export function isTypingTarget(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  return (
+    !!el &&
+    (el.tagName === "INPUT" ||
+      el.tagName === "TEXTAREA" ||
+      el.tagName === "SELECT" ||
+      el.isContentEditable)
+  );
 }
 
 export const useIambicKeys = (props: KeyInputProps) => {
-  // ========== MAIN =========== //
   const { settings, selectedMenu } = useContext(MorseContext);
-  const { isPlaying, playMorse } = useAudioContext();
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
+  const { playMorse } = useAudioContext();
 
-  // ========== QUEUE LOGIC =========== //
-  const {
-    queue,
-    queueRef,
+  const { queue, queueRef, pushSymbol, startCharBreakTimeout, stopCharBreakTimeout } =
+    useCharQueue(props);
+
+  // Everything the keyer calls back into, current on every render
+  const liveRef = useRef({
+    settings,
+    playMorse,
     pushSymbol,
     startCharBreakTimeout,
     stopCharBreakTimeout,
-  } = useCharQueue(props);
-
-  const morseQueue =
-    queueRef.current.length !== 0 ? (
-      <MorseChar morse={queueRef.current} size="xl" />
-    ) : null;
-
-  // ========== PRESS LOGIC =========== //
-  const [pressState, setPressState] = useState<PressedState>({
-    dit: undefined,
-    dah: undefined,
-    squeezed: false,
   });
-  const pressStateRef = useRef(pressState);
-  pressStateRef.current = pressState;
+  liveRef.current = {
+    settings,
+    playMorse,
+    pushSymbol,
+    startCharBreakTimeout,
+    stopCharBreakTimeout,
+  };
 
-  const [hasPlayQueue, setHasPlayQueue] = useState(false);
-  const [lastPlayed, setLastPlayed] = useState<KeyType | undefined>(undefined);
-  const lastPlayedRef = useRef(lastPlayed);
-  lastPlayedRef.current = lastPlayed;
+  // Paddles held, for the keys' pressed look
+  const [pressState, setPressState] = useState({ dit: false, dah: false });
 
-  const [lastUnpress, setLastUnpress] = useState<number | undefined>(undefined);
-  const lastUnpressRef = useRef(lastUnpress);
-  lastUnpressRef.current = lastUnpress;
+  const keyerRef = useRef<Keyer | null>(null);
+  if (!keyerRef.current) {
+    // Counted here as well as in the queue: elements can follow each
+    // other faster than the queue's state catches up
+    let sentInChar = 0;
 
-  const [playNext, setPlayNext] = useState<KeyType | undefined>(undefined);
-  const [playNow, setPlayNow] = useState<KeyType | undefined>(undefined);
-  const [ultimaticRepeatSymbol, setUltimaticRepeatSymbol] = useState<
-    KeyType | undefined
-  >(undefined);
-  const ultimaticRepeatSymbolRef = useRef(ultimaticRepeatSymbol);
-  ultimaticRepeatSymbolRef.current = ultimaticRepeatSymbol;
+    keyerRef.current = new Keyer(
+      () => ({
+        mode: keyerModes[liveRef.current.settings[Setting.KeyType]] ?? "iambicA",
+        unitMs: liveRef.current.settings[Setting.UnitTime],
+      }),
+      {
+        onElement: (paddle) => {
+          if (queueRef.current.length === 0) sentInChar = 0;
+          if (sentInChar >= maxCodeLength) return false;
+          sentInChar++;
 
-  const [modeB, setModeB] = useState(false);
-  const modeBRef = useRef(modeB);
-  modeBRef.current = modeB;
+          const live = liveRef.current;
+          live.stopCharBreakTimeout();
+          live.pushSymbol(paddle === "dit" ? "." : "-");
+          live.playMorse(paddle === "dit" ? "." : "-");
+        },
+        onIdle: () => {
+          // The keyer goes idle after the space that follows an element;
+          // gaps are measured from the end of the element itself
+          liveRef.current.startCharBreakTimeout(
+            liveRef.current.settings[Setting.UnitTime],
+          );
+        },
+      },
+    );
+  }
+  const keyer = keyerRef.current;
 
-  // ========== On key down/up =========== //
-  function onKeyDown(keyType: KeyType) {
-    if (queueRef.current.length === maxCodeLength) return;
-
-    const otherKeyTime = pressStateRef?.current[getOtherKeyType(keyType)];
-    const thisKeyTime = Date.now();
-
-    const isValidSqueeze =
-      otherKeyTime !== undefined &&
-      Math.abs(otherKeyTime - thisKeyTime) < settings[Setting.UnitTime];
-
-    // For Ultimatic, if newly squeezed, the current key will be the last squeezed;
-    // set it for repeat
-    if (settings[Setting.KeyType] === KeyTypes.Ultimatic) {
-      const newlySqueezed = isValidSqueeze && !pressStateRef.current.squeezed;
-      if (newlySqueezed) {
-        setUltimaticRepeatSymbol(keyType);
-      }
-    }
-
-    // Update the press state
-    setPressState((prev) => ({
-      ...prev,
-      [keyType]: thisKeyTime,
-      squeezed: isValidSqueeze,
-    }));
-
-    // Set intent to play this key next; this may be overwritten
-    // if other key is pressed before we get around to playing this next
-    setPlayNext(keyType);
-    setHasPlayQueue(true);
+  function onKeyDown(paddle: Paddle) {
+    keyer.press(paddle);
+    setPressState(keyer.pressed);
   }
 
-  function onKeyUp(keyType: KeyType) {
-    // Imabic Mode B
-    if (settings[Setting.KeyType] === KeyTypes.IambicB) {
-      if (pressStateRef.current.squeezed) {
-        // If was squeezed until now, set mode B to true
-        setModeB(true);
-      } else if (modeBRef.current) {
-        // If not unpressing quickly enough, set mode B to false
-        const unpressDelayThreshold = settings[Setting.UnitTime];
-        const unpressedQuickly =
-          lastUnpressRef.current &&
-          Date.now() - lastUnpressRef.current < unpressDelayThreshold;
-
-        if (!unpressedQuickly) {
-          setModeB(false);
-        }
-      }
-    }
-
-    setLastUnpress(Date.now());
-
-    // Update the press state
-    setPressState((prev) => {
-      return {
-        ...prev,
-        [keyType]: undefined,
-        squeezed: false,
-      };
-    });
-
-    setUltimaticRepeatSymbol(undefined);
+  function onKeyUp(paddle: Paddle) {
+    keyer.release(paddle);
+    setPressState(keyer.pressed);
   }
 
-  // ========== Keyboard support =========== //
+  function releaseAll() {
+    keyer.release("dit");
+    keyer.release("dah");
+    setPressState(keyer.pressed);
+  }
+
+  const isPaddles = keyerModes[settings[Setting.KeyType]] !== undefined;
+  const menuOpen = selectedMenu !== Menus.None;
+
+  // ========== Keyboard: [ for dit, ] for dah =========== //
   useEffect(() => {
+    if (!isPaddles || menuOpen) return;
+
+    const paddleFor = (e: KeyboardEvent): Paddle | undefined =>
+      e.key === "[" ? "dit" : e.key === "]" ? "dah" : undefined;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
+      if (isTypingTarget(e.target)) return;
 
-      if (
-        ![KeyTypes.IambicA, KeyTypes.IambicB, KeyTypes.Ultimatic].includes(
-          settings[Setting.KeyType],
-        )
-      ) {
-        return;
-      }
-
-      if (e.key === "[" && !e.repeat) {
-        onKeyDown("dit");
-        e.preventDefault();
-      } else if (e.key === "]" && !e.repeat) {
-        onKeyDown("dah");
-        e.preventDefault();
-      }
+      const paddle = paddleFor(e);
+      if (!paddle) return;
+      e.preventDefault();
+      onKeyDown(paddle);
     };
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (
-        ![KeyTypes.IambicA, KeyTypes.IambicB, KeyTypes.Ultimatic].includes(
-          settings[Setting.KeyType],
-        )
-      ) {
-        return;
-      }
-
-      if (e.key === "[") {
-        onKeyUp("dit");
-        e.preventDefault();
-      } else if (e.key === "]") {
-        onKeyUp("dah");
-        e.preventDefault();
-      }
+      const paddle = paddleFor(e);
+      if (!paddle) return;
+      e.preventDefault();
+      onKeyUp(paddle);
     };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    // A key let go while the window was in the background never reports
+    // it; without this the keyer would repeat for ever
+    window.addEventListener("blur", releaseAll);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", releaseAll);
     };
-  }, [settings, selectedMenu]);
+  }, [isPaddles, menuOpen]);
 
-  // ========== Play logic =========== //
-  async function play() {
-    if (!playNow) return;
-
-    stopCharBreakTimeout();
-
-    // Reset mode B whenever a sound is played
-    if (settings[Setting.KeyType] === KeyTypes.IambicB) {
-      setModeB(false);
-    }
-
-    setLastPlayed(playNow);
-
-    let timeoutDuration = settings[Setting.UnitTime];
-
-    if (playNow === "dit") {
-      playMorse(".");
-      timeoutDuration += settings[Setting.UnitTime];
-    } else if (playNow === "dah") {
-      playMorse("-");
-      timeoutDuration += settings[Setting.UnitTime] * 3;
-    }
-
-    setTimeout(() => {
-      startCharBreakTimeout();
-      setPlayNow(undefined);
-    }, timeoutDuration);
-  }
-
-  function findPlayNow() {
-    let play: KeyType | undefined = playNext;
-
-    if (playNext) {
-      play = playNext;
-      setPlayNext(undefined);
-    } else {
-      if (pressStateRef.current.squeezed) {
-        // ========== Squeezed ========== //
-        if (
-          settings[Setting.KeyType] === KeyTypes.Ultimatic &&
-          ultimaticRepeatSymbolRef.current
-        ) {
-          // Continue repeating *ultimatic* symbol
-          play = ultimaticRepeatSymbolRef.current;
-        } else if (lastPlayedRef.current) {
-          // Repeat alternate symbol (opposite of last played)
-          play = getOtherKeyType(lastPlayedRef.current);
-        }
-      } else {
-        // ========== Not Squeezed ========== //
-        const ditPressed = pressStateRef.current["dit"];
-        const dahPressed = pressStateRef.current["dah"];
-
-        // Repeat whichever symbol is pressed, or was pressed last
-        if (ditPressed && dahPressed) {
-          const lastButtonPressed = ditPressed > dahPressed ? "dit" : "dah";
-          play = lastButtonPressed as KeyType;
-        } else if (ditPressed) {
-          play = "dit";
-        } else if (dahPressed) {
-          play = "dah";
-        }
-      }
-    }
-
-    if (!play) {
-      // If nothing to play, check if Mode B should be used
-      if (
-        settings[Setting.KeyType] === KeyTypes.IambicB &&
-        modeBRef.current &&
-        lastPlayedRef.current
-      ) {
-        play = getOtherKeyType(lastPlayedRef.current);
-      } else {
-        setHasPlayQueue(false);
-      }
-    }
-
-    if (play) {
-      pushSymbol(play === "dit" ? "." : "-");
-    }
-
-    setPlayNow(play);
-  }
-
+  // Opening a menu or switching to the straight key lets go of the paddles
   useEffect(() => {
-    if (!hasPlayQueue) return;
+    if (!isPaddles || menuOpen) releaseAll();
+  }, [isPaddles, menuOpen]);
 
-    if (playNow) {
-      play();
-    } else {
-      findPlayNow();
-    }
-  }, [playNow, hasPlayQueue]);
+  // Silence on leaving the screen
+  useEffect(() => () => keyer.stop(), []);
 
-  // ========== Actual keys =========== //
+  const morseQueue =
+    queue.length !== 0 ? <MorseChar morse={queue} size="xl" /> : null;
+
   return {
     morseQueue,
     onKeyDown,

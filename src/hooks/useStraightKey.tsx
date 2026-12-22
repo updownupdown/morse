@@ -1,14 +1,20 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { KeyTypes, MorseContext, Setting } from "../context/MorseContext";
+import {
+  KeyTypes,
+  Menus,
+  MorseContext,
+  Setting,
+} from "../context/MorseContext";
 import { maxCodeLength } from "../data/alphaToMorse";
 import { PressClassifier } from "../morse/decoder";
 import { KeyInputProps, useCharQueue } from "./useCharQueue";
 import { inProgressChar, MorseChar } from "../components/MorseChar";
 import { useAudioContext } from "../context/AudioContext";
+import { isTypingTarget } from "./useIambicKeys";
 
 export const useStraightKey = (props: KeyInputProps) => {
   // ========== MAIN =========== //
-  const { settings } = useContext(MorseContext);
+  const { settings, selectedMenu } = useContext(MorseContext);
 
   // ========== QUEUE LOGIC =========== //
   const { queue, pushSymbol, startCharBreakTimeout, stopCharBreakTimeout } =
@@ -23,7 +29,6 @@ export const useStraightKey = (props: KeyInputProps) => {
   const [pressStart, setPressStart] = useState<number | null>(null);
   const pressStartRef = useRef(pressStart);
   pressStartRef.current = pressStart;
-
 
   useEffect(() => {
     if (pressStart === null) {
@@ -54,11 +59,16 @@ export const useStraightKey = (props: KeyInputProps) => {
   }
 
   // Keyboard support
+  const active =
+    settings[Setting.KeyType] === KeyTypes.Straight &&
+    selectedMenu === Menus.None;
+
   useEffect(() => {
+    if (!active) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
-
-      if (settings[Setting.KeyType] !== KeyTypes.Straight) return;
+      if (isTypingTarget(e.target)) return;
 
       if (e.key === "." && !isPressed && queue.length < maxCodeLength) {
         onPressDown();
@@ -66,8 +76,6 @@ export const useStraightKey = (props: KeyInputProps) => {
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (settings[Setting.KeyType] !== KeyTypes.Straight) return;
-
       if (e.key === ".") {
         onPressUp();
         e.preventDefault();
@@ -76,12 +84,15 @@ export const useStraightKey = (props: KeyInputProps) => {
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    // A key let go while the window was in the background never reports it
+    window.addEventListener("blur", onPressUp);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", onPressUp);
     };
-  }, [queue, settings, isPressed, pressStart]);
+  }, [active, queue, settings, isPressed, pressStart]);
 
   // Elements, not components defined here: a component made afresh each
   // render would remount on every parent render (Morse Rain renders every

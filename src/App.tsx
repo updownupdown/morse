@@ -10,7 +10,13 @@ import {
   Setting,
 } from "./context/MorseContext";
 import { Header } from "./components/Header";
-import { KeySettingsModal, SettingsModal } from "./components/SettingsModal";
+import {
+  KeyPickerModal,
+  KeySettingsModal,
+  SettingsModal,
+} from "./components/SettingsModal";
+import clsx from "clsx";
+import { ShownMenuContext, useModalPresence } from "./hooks/useModalPresence";
 import { TabBar, isSessionPhase, practiceModes } from "./components/TabBar";
 import { useWakeLock } from "./hooks/useWakeLock";
 import { useHashRoute } from "./hooks/useHashRoute";
@@ -59,6 +65,7 @@ function App() {
       : settings[Setting.Hints];
 
   const [selectedMenu, setSelectedMenu] = useState(Menus.None);
+  const { shownMenu, closing: modalClosing } = useModalPresence(selectedMenu);
 
   const [quizSource, setQuizSource] = useState<Sources | undefined>(undefined);
   const [stats, setStats] = useState<Stats | undefined>(undefined);
@@ -131,9 +138,12 @@ function App() {
           <div
             className={`app app--theme-${formatForCSSClass(settings[Setting.Theme])} app--mode-${formatForCSSClass(selectedMode)} app--hints-${formatForCSSClass(shownHints)}`}
           >
-            {selectedMenu !== Menus.None && (
+            {shownMenu !== Menus.None && (
               <div
-                className="modal-mask"
+                className={clsx(
+                  "modal-mask",
+                  modalClosing && "modal-mask--closing",
+                )}
                 aria-hidden="true"
                 onClick={() => setSelectedMenu(Menus.None)}
               />
@@ -143,10 +153,22 @@ function App() {
             )}
 
             <div className="app-center">
-              {selectedMenu === Menus.Settings && <SettingsModal />}
-              {selectedMenu === Menus.Shortcuts && <KeyboardShortcuts />}
-              {selectedMenu === Menus.Key && <KeySettingsModal />}
-              {selectedMenu === Menus.Theme && <ThemeModal />}
+              {shownMenu !== Menus.None && (
+                <ShownMenuContext.Provider value={shownMenu}>
+                  <div
+                    className={clsx(
+                      "modal-layer",
+                      modalClosing && "modal-layer--closing",
+                    )}
+                  >
+                    {shownMenu === Menus.Settings && <SettingsModal />}
+                    {shownMenu === Menus.Shortcuts && <KeyboardShortcuts />}
+                    {shownMenu === Menus.Key && <KeySettingsModal />}
+                    {shownMenu === Menus.KeyPicker && <KeyPickerModal />}
+                    {shownMenu === Menus.Theme && <ThemeModal />}
+                  </div>
+                </ShownMenuContext.Provider>
+              )}
 
               <Header />
 

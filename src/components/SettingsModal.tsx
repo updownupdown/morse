@@ -10,9 +10,9 @@ import {
 } from "../context/MorseContext";
 import "./SettingsModal.scss";
 import { Modal } from "./Modal";
+import { KeyTypePicker } from "./KeyTypePicker";
 import { ResetIcon } from "../icons/ResetIcon";
 import { alphaToMorse } from "../data/alphaToMorse";
-import { CloseIcon } from "../icons/CloseIcon";
 import { PlusIcon } from "../icons/PlusIcon";
 import { MinusIcon } from "../icons/MinusIcon";
 import clsx from "clsx";
@@ -139,15 +139,13 @@ const speedScale = {
 
 interface SettingButtonsProps {
   setting: Setting;
-  onClose?: () => void;
 }
 
-export const SettingButtons = ({ setting, onClose }: SettingButtonsProps) => {
+export const SettingButtons = ({ setting }: SettingButtonsProps) => {
   const { settings, setSettings } = useContext(MorseContext);
 
   const specs = settingsSpecs[setting];
   const currentValue = settings[setting];
-  const isKeySelector = setting === Setting.KeyType;
 
   if (!specs.values || typeof currentValue === "boolean") return null;
 
@@ -165,45 +163,24 @@ export const SettingButtons = ({ setting, onClose }: SettingButtonsProps) => {
             <span>{specs.title}</span>
           </div>
 
-          {onClose && (
-            <button
-              className="setting-close-btn"
-              onClick={() => {
-                onClose();
-              }}
-            >
-              <CloseIcon />
-            </button>
-          )}
-
-          {!isKeySelector && specs.hints?.[currentValue] && (
+          {specs.hints?.[currentValue] && (
             <div className="setting__left__top__hint">
               <span>{specs.hints?.[currentValue]}</span>
             </div>
           )}
         </div>
 
-        <div
-          className={clsx(
-            "button-menu",
-            isKeySelector ? "button-menu--vertical" : "button-menu--horizontal",
-          )}
-        >
+        <div className="button-menu button-menu--horizontal">
           {Object.values(specs.values).map((key) => {
             return (
               <button
                 key={key}
                 onClick={() => {
                   setThisSetting(key);
-                  onClose && onClose();
                 }}
                 className={`btn-menu-item btn-menu-item--${currentValue === key ? "selected" : "not-selected"}`}
               >
                 <span>{key}</span>
-
-                {isKeySelector && specs.hints?.[key] && (
-                  <span>{specs.hints?.[key]}</span>
-                )}
               </button>
             );
           })}
@@ -352,8 +329,23 @@ export const KeySettingsModal = () => (
   <Modal title="Settings">
     <div className="settings">
       <div className="settings__content">
-        <SettingButtons setting={Setting.KeyType} />
+        <KeyTypePicker />
       </div>
     </div>
   </Modal>
 );
+
+// Opened from the chip above the keys: just the key, gone once chosen
+export const KeyPickerModal = () => {
+  const { setSelectedMenu } = useContext(MorseContext);
+
+  return (
+    <Modal title="Key">
+      <div className="settings">
+        <div className="settings__content">
+          <KeyTypePicker onPick={() => setSelectedMenu(Menus.None)} />
+        </div>
+      </div>
+    </Modal>
+  );
+};

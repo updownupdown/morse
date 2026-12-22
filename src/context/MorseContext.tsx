@@ -153,13 +153,6 @@ export const settingsSpecs: Record<
   [Setting.KeyType]: {
     title: "Key type",
     values: KeyTypes,
-    hints: {
-      [KeyTypes.Straight]: "One key, non-repeating",
-      [KeyTypes.IambicA]: "First squeeze key repeats",
-      [KeyTypes.IambicB]:
-        "First squeeze key repeats; additional symbol on release",
-      [KeyTypes.Ultimatic]: "Last squeezed key repeats",
-    },
   },
   // Ranges
   [Setting.UnitTime]: {
@@ -196,6 +189,8 @@ export enum Menus {
   None = "None",
   Settings = "Settings",
   Key = "Key",
+  // The key type on its own, from the chip above the keys
+  KeyPicker = "KeyPicker",
   Shortcuts = "Shortcuts",
   Theme = "Theme",
   Vibrate = "Vibrate",

@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext } from "react";
 import "./MorseKeys.scss";
 import {
   KeyTypes,
@@ -12,7 +12,6 @@ import { MorseChar } from "./MorseChar";
 import { useStraightKey } from "../hooks/useStraightKey";
 import { useIambicKeys } from "../hooks/useIambicKeys";
 import { KeyInputProps } from "../hooks/useCharQueue";
-import { SettingButtons } from "./SettingsModal";
 import clsx from "clsx";
 import { ChevronDownIcon, KeyIcon } from "../icons/LineIcons";
 
@@ -27,9 +26,8 @@ function capturePointer(e: React.PointerEvent<HTMLButtonElement>) {
 }
 
 export const MorseKeys = ({ hint, ...keyInput }: Props) => {
-  const { settings, selectedMenu, phase } = useContext(MorseContext);
-
-  const [selectKeyType, setSelectKeyType] = useState(false);
+  const { settings, selectedMenu, setSelectedMenu, phase } =
+    useContext(MorseContext);
 
   // Straight key
   const {
@@ -80,7 +78,7 @@ export const MorseKeys = ({ hint, ...keyInput }: Props) => {
           className="morse-keys__top__change"
           aria-label={`Key: ${KeyTypesNames[settings[Setting.KeyType]]}. Change`}
           onClick={() => {
-            setSelectKeyType(true);
+            setSelectedMenu(Menus.KeyPicker);
           }}
         >
           <KeyIcon />
@@ -116,7 +114,7 @@ export const MorseKeys = ({ hint, ...keyInput }: Props) => {
             <button
               className={clsx(
                 "morse-key morse-key--dit",
-                iambicPressState.dit !== undefined && "morse-key--pressed",
+                iambicPressState.dit && "morse-key--pressed",
               )}
               onPointerDown={(e) => {
                 e.preventDefault();
@@ -131,17 +129,19 @@ export const MorseKeys = ({ hint, ...keyInput }: Props) => {
                 e.preventDefault();
                 iambicOnKeyUp("dit");
               }}
+              onLostPointerCapture={() => iambicOnKeyUp("dit")}
               disabled={
                 iambicQueue.length === maxCodeLength ||
                 selectedMenu !== Menus.None
               }
+              aria-label="Dit paddle"
             >
               <div />
             </button>
             <button
               className={clsx(
                 "morse-key morse-key--dah",
-                iambicPressState.dah !== undefined && "morse-key--pressed",
+                iambicPressState.dah && "morse-key--pressed",
               )}
               onPointerDown={(e) => {
                 e.preventDefault();
@@ -156,36 +156,18 @@ export const MorseKeys = ({ hint, ...keyInput }: Props) => {
                 e.preventDefault();
                 iambicOnKeyUp("dah");
               }}
+              onLostPointerCapture={() => iambicOnKeyUp("dah")}
               disabled={
                 iambicQueue.length === maxCodeLength ||
                 selectedMenu !== Menus.None
               }
+              aria-label="Dah paddle"
             >
               <div />
             </button>
           </>
         )}
       </div>
-
-      {/* Switch keyboard modal */}
-      {selectKeyType && (
-        <>
-          <div
-            className="key-selector-modal-mask"
-            onClick={() => {
-              setSelectKeyType(false);
-            }}
-          />
-          <div className="key-selector-modal">
-            <SettingButtons
-              setting={Setting.KeyType}
-              onClose={() => {
-                setSelectKeyType(false);
-              }}
-            />
-          </div>
-        </>
-      )}
     </div>
   );
 };
