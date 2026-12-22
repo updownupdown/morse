@@ -254,6 +254,10 @@
     color: rgba(var(--text-rgb), 0.75);
   }
 
+  &--stacked &__hint {
+    margin-left: 2px;
+  }
+
   &__hint {
     margin: 0 0 0 94px;
     font-size: 12px;

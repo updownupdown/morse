@@ -1,14 +1,13 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import "./OnAir.scss";
-import { Hints, MorseContext, Setting } from "../context/MorseContext";
+import { Hints, MorseContext } from "../context/MorseContext";
 import { useAudioContext } from "../context/AudioContext";
 import { useProgress } from "../context/ProgressContext";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { initCode } from "../hooks/useAudio";
 import {
   alphaToMorse,
-  alphaToMorseDict,
   calculateMorseUnitLength,
 } from "../data/alphaToMorse";
 import {
@@ -16,73 +15,78 @@ import {
   conversationChars,
   conversations,
   matchReply,
-  phrases,
   Reply,
 } from "../data/conversations";
-import { words } from "../data/words";
-import { defaultStats, shuffle, Stats } from "../data/DataSources";
+import { defaultStats, Stats } from "../data/DataSources";
+import {
+  recommendedStreamLevel,
+  StreamLevel,
+  streamLevelIds,
+  streamLevels,
+} from "../data/streamCopy";
 import { buildSchedule } from "../morse/timing";
-import { charMastery, lessonChars } from "../progress/progress";
+import { charMastery, lessonChars, Progress } from "../progress/progress";
 import { calculateWPM } from "../utils/utils";
 import { MorseKeys } from "./MorseKeys";
-import { Keyboard } from "./Keyboard";
 import { PracticeTabs } from "./Send";
 import {
   ChatIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  EyeIcon,
+  ReceiveLineIcon,
+  ReplayIcon,
 } from "../icons/LineIcons";
-import { SendIcon } from "../icons/SendIcon";
-import { ReceiveIcon } from "../icons/ReceiveIcon";
-import { ChoiceCards, OptionRow, SetupHeading } from "./PracticeSetup";
+import { ChoiceCards, Segmented, SetupHeading } from "./PracticeSetup";
 import { SessionResults } from "./SessionResults";
-import { SpeakerIcon } from "../icons/SpeakerIcon";
+import { StreamChoice, StreamCopy } from "./StreamCopy";
 
 enum Kinds {
-  Chat = "Chat",
-  StreamSend = "Stream send",
+  Chat = "Conversation",
   StreamCopy = "Stream copy",
 }
 
-enum Styles {
-  Guided = "Guided",
-  Choice = "Choice",
-  Free = "Free",
-}
-
-enum Advances {
-  Always = "Always",
-  Correct = "When correct",
-}
-
-const advanceHints: Record<Advances, string> = {
-  [Advances.Always]: "Wrong characters are marked and you carry on.",
-  [Advances.Correct]: "Wrong characters don't count: try again until it's right.",
-};
-
-enum Reveals {
-  Live = "As sent",
-  Words = "By word",
-  Hidden = "Hidden",
-}
-
 const kindHints: Record<Kinds, string> = {
-  [Kinds.Chat]: "A station sends, you key your reply, and it answers.",
-  [Kinds.StreamSend]: "Key an endless run of words, with no stops between.",
-  [Kinds.StreamCopy]: "Sentences play one after another. Type what you hear.",
+  [Kinds.Chat]: "A station calls, you key your replies, and it answers.",
+  [Kinds.StreamCopy]: "Lines play one after another. Type what you hear.",
 };
 
 const kindIcons: Record<Kinds, React.ReactNode> = {
   [Kinds.Chat]: <ChatIcon />,
-  [Kinds.StreamSend]: <SendIcon />,
-  [Kinds.StreamCopy]: <ReceiveIcon />,
+  [Kinds.StreamCopy]: <ReceiveLineIcon />,
 };
 
-const styleHints: Record<Styles, string> = {
-  [Styles.Guided]: "Your reply is shown. Key it.",
-  [Styles.Choice]: "Pick a reply, then key it.",
-  [Styles.Free]: "Key anything. Send K or pause to hand over.",
+// One setting for how hard a conversation is: how much of the station's
+// line you see, and how much help you get with your reply
+enum ChatLevels {
+  Easy = "Easy",
+  Medium = "Medium",
+  Hard = "Hard",
+}
+
+const chatLevelHints: Record<ChatLevels, string> = {
+  [ChatLevels.Easy]:
+    "The station's words appear as they're sent, and your reply is shown for you to key.",
+  [ChatLevels.Medium]:
+    "The station's words appear once each is sent. Pick a reply, then key it.",
+  [ChatLevels.Hard]:
+    "Copy the station by ear, then key a reply of your own. Send K or pause to hand over.",
 };
+
+type Reveal = "live" | "words" | "hidden";
+type Style = "guided" | "choice" | "free";
+
+const chatLevelSpecs: Record<ChatLevels, { reveal: Reveal; style: Style }> = {
+  [ChatLevels.Easy]: { reveal: "live", style: "guided" },
+  [ChatLevels.Medium]: { reveal: "words", style: "choice" },
+  [ChatLevels.Hard]: { reveal: "hidden", style: "free" },
+};
+
+const streamChoices: { id: string; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  ...streamLevelIds.map((id) => ({
+    id: String(id),
+    label: streamLevels[id].name,
+  })),
+];
 
 type Mark = "ok" | "bad";
 
@@ -96,17 +100,13 @@ type Bubble = {
   shown?: number;
   // Free replies have no target to mark against
   free?: boolean;
-  // Copying by ear: characters stay hidden until you've typed them
-  conceal?: boolean;
-  // The next character was just missed (when only correct answers advance)
-  miss?: boolean;
 };
 
 type Turn =
   | { type: "station" }
   | { type: "choose"; replies: Reply[] }
-  // Key (or type, when copying) a known target
-  | { type: "target"; input: "key" | "type"; reply?: Reply }
+  // Key a known reply
+  | { type: "target"; reply?: Reply }
   | { type: "free" }
   | { type: "done" };
 
@@ -117,45 +117,58 @@ const maxBubbles = 40;
 export const OnAir = () => {
   const { settings, phase, setPhase, setStats, setSessionLabel, setAutoHints } =
     useContext(MorseContext);
-  const { playMorse, stopMorse } = useAudioContext();
+  const { playMorse, stopMorse, isPlaying } = useAudioContext();
   const { progress, record } = useProgress();
 
   // ========== Setup =========== //
-  const [kind, setKind] = useLocalStorage<Kinds>("onAirKind", Kinds.Chat);
-  const [style, setStyle] = useLocalStorage<Styles>(
-    "onAirStyle",
-    Styles.Guided,
+  const [storedKind, setKind] = useLocalStorage<Kinds>(
+    "onAirFormat",
+    Kinds.Chat,
   );
-  const [reveal, setReveal] = useLocalStorage<Reveals>(
-    "onAirReveal",
-    Reveals.Live,
+  const kind = Object.values(Kinds).includes(storedKind)
+    ? storedKind
+    : Kinds.Chat;
+  const [storedChatLevel, setChatLevel] = useLocalStorage<ChatLevels>(
+    "onAirChatLevel",
+    ChatLevels.Easy,
   );
-  const [advance, setAdvance] = useLocalStorage<Advances>(
-    "onAirStreamAdvance",
-    Advances.Always,
+  const chatLevel = Object.values(ChatLevels).includes(storedChatLevel)
+    ? storedChatLevel
+    : ChatLevels.Easy;
+  const { reveal, style } = chatLevelSpecs[chatLevel];
+  const [streamChoice, setStreamChoice] = useLocalStorage<string>(
+    "streamLevel",
+    "auto",
   );
+  const streamChoiceValue: StreamChoice = streamChoices.some(
+    (c) => c.id === streamChoice && c.id !== "auto",
+  )
+    ? (Number(streamChoice) as StreamLevel)
+    : "auto";
   const [scriptId, setScriptId] = useLocalStorage(
     "onAirScript",
     conversations[0].id,
   );
-  const scriptIndex = Math.max(
-    conversations.findIndex((c) => c.id === scriptId),
-    0,
-  );
-  const script = conversations[scriptIndex];
+  const script =
+    conversations.find((c) => c.id === scriptId) ?? conversations[0];
 
-  // Characters in this script that the lessons haven't reached yet
-  const newChars = useMemo(() => {
+  // Characters in a script that the lessons haven't reached yet
+  const newCharsByScript = useMemo(() => {
     const learned = new Set(
       lessonChars(Math.max(progress.lesson.send, progress.lesson.receive)),
     );
-    return conversationChars(script).filter(
-      (char) =>
-        !learned.has(char) &&
-        charMastery(progress, "send", char) === "new" &&
-        charMastery(progress, "receive", char) === "new",
+    return Object.fromEntries(
+      conversations.map((c) => [
+        c.id,
+        conversationChars(c).filter(
+          (char) =>
+            !learned.has(char) &&
+            charMastery(progress, "send", char) === "new" &&
+            charMastery(progress, "receive", char) === "new",
+        ),
+      ]),
     );
-  }, [script, progress]);
+  }, [progress]);
 
   // ========== Session =========== //
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -235,18 +248,18 @@ export const OnAir = () => {
   // ---------- The station's turn ---------- //
   // Plays a line and reveals its text in step with the sound.
   // Resolves when it has finished (or the session has moved on).
-  async function stationSend(text: string, concealed: boolean) {
+  async function stationSend(text: string) {
     const session = sessionRef.current;
     const id = addBubble({ who: "station", text, shown: 0 });
     const { UnitTime, Farnsworth } = settingsRef.current;
 
-    if (!concealed && reveal !== Reveals.Hidden) {
+    if (reveal !== "hidden") {
       for (let i = 0; i < text.length; i++) {
         if (text[i] === " ") continue;
 
         const wordEnd = text.indexOf(" ", i);
         const upTo =
-          reveal === Reveals.Words
+          reveal === "words"
             ? wordEnd === -1
               ? text.length
               : wordEnd
@@ -272,7 +285,7 @@ export const OnAir = () => {
 
     await playMorse(alphaToMorse(text));
 
-    if (session === sessionRef.current && !concealed && reveal !== Reveals.Hidden) {
+    if (session === sessionRef.current && reveal !== "hidden") {
       updateBubble(id, (b) => ({ ...b, shown: text.length }));
     }
 
@@ -286,7 +299,7 @@ export const OnAir = () => {
     nodeRef.current = node;
 
     setTurn({ type: "station" });
-    await stationSend(node.station, false);
+    await stationSend(node.station);
     if (session !== sessionRef.current) return;
 
     turnsDoneRef.current += 1;
@@ -295,20 +308,20 @@ export const OnAir = () => {
     const replies = node.replies ?? [];
     if (replies.length === 0) {
       later(finish, 900);
-    } else if (style === Styles.Free) {
+    } else if (style === "free") {
       addBubble({ who: "me", text: "", free: true });
       setTurn({ type: "free" });
-    } else if (style === Styles.Choice && replies.length > 1) {
+    } else if (style === "choice" && replies.length > 1) {
       setTurn({ type: "choose", replies });
     } else {
-      startTarget(replies[0].text, "key", replies[0]);
+      startTarget(replies[0].text, replies[0]);
     }
   }
 
   // ---------- Your turn: a known target ---------- //
-  function startTarget(text: string, input: "key" | "type", reply?: Reply) {
-    addBubble({ who: "me", text, marks: [], conceal: input === "type" });
-    setTurn({ type: "target", input, reply });
+  function startTarget(text: string, reply?: Reply) {
+    addBubble({ who: "me", text, marks: [] });
+    setTurn({ type: "target", reply });
   }
 
   function onTargetChar(char: string) {
@@ -325,7 +338,7 @@ export const OnAir = () => {
     if (turnStartRef.current === null) turnStartRef.current = performance.now();
 
     const isCorrect = char === expected[index];
-    record(current.input === "key" ? "send" : "receive", expected[index], isCorrect);
+    record("send", expected[index], isCorrect);
 
     pushStats(
       isCorrect
@@ -333,24 +346,12 @@ export const OnAir = () => {
         : { incorrect: statsRef.current.incorrect + 1 },
     );
 
-    // In a stream set to advance only when correct, a wrong character is
-    // counted as a mistake but you stay on it until you get it right.
-    // Otherwise it's marked and you carry on: nothing blocks.
-    const strict = kind !== Kinds.Chat && advance === Advances.Correct;
-    if (strict && !isCorrect) {
-      bubblesRef.current = bubblesRef.current.map((b) =>
-        b.id === bubble.id ? { ...b, miss: true } : b,
-      );
-      updateBubble(bubble.id, (b) => ({ ...b, miss: true }));
-      return;
-    }
-
     const marks: Mark[] = [...bubble.marks, isCorrect ? "ok" : "bad"];
     // Kept current at once, in case two characters land in one frame
     bubblesRef.current = bubblesRef.current.map((b) =>
-      b.id === bubble.id ? { ...b, marks, miss: false } : b,
+      b.id === bubble.id ? { ...b, marks } : b,
     );
-    updateBubble(bubble.id, (b) => ({ ...b, marks, miss: false }));
+    updateBubble(bubble.id, (b) => ({ ...b, marks }));
 
     if (marks.length === expected.length) {
       closeTurnClock(bubble.text);
@@ -369,16 +370,9 @@ export const OnAir = () => {
 
   function endTargetTurn(current: Extract<Turn, { type: "target" }>) {
     setTurn({ type: "station" });
+    revealStation();
 
-    if (kind === Kinds.StreamSend) {
-      later(nextStreamSend, 250);
-    } else if (kind === Kinds.StreamCopy) {
-      // Show what was sent, for checking, then move on
-      stopMorse();
-      revealStation();
-      later(nextStreamCopy, 1400);
-    } else if (current.reply?.next) {
-      revealStation();
+    if (current.reply?.next) {
       const next = current.reply.next;
       later(() => stationTurn(next), 700);
     } else {
@@ -448,41 +442,13 @@ export const OnAir = () => {
     }
   }
 
-  // ---------- Streams ---------- //
-  const streamQueueRef = useRef<string[]>([]);
-
-  function nextStreamSend() {
-    if (streamQueueRef.current.length < 4) {
-      streamQueueRef.current.push(
-        ...shuffle(words.filter((w) => w.length <= 6)).slice(0, 60),
-      );
-    }
-    const text = streamQueueRef.current.splice(0, 3).join(" ").toUpperCase();
-    startTarget(text, "key");
-  }
-
-  function nextStreamCopy() {
-    if (streamQueueRef.current.length === 0) {
-      streamQueueRef.current.push(...shuffle(phrases));
-    }
-    const text = streamQueueRef.current.shift()!;
-
-    // Type along as it plays: no need to wait for the end
-    stationSend(text, true);
-    startTarget(text, "type");
-  }
-
   // ---------- Start / stop ---------- //
   async function start() {
     await playMorse(initCode);
 
     sessionRef.current += 1;
     clearTimers();
-    streamQueueRef.current = [];
-    statsRef.current = {
-      ...defaultStats,
-      charsTotal: kind === Kinds.Chat ? script.turns : 0,
-    };
+    statsRef.current = { ...defaultStats, charsTotal: script.turns };
     activeMsRef.current = 0;
     turnStartRef.current = null;
     turnsDoneRef.current = 0;
@@ -490,15 +456,11 @@ export const OnAir = () => {
     setBubbles([]);
     bubblesRef.current = [];
     setStats(statsRef.current);
-    setSessionLabel(["On Air", kind === Kinds.Chat ? script.title : kind]);
     setPhase("guess");
 
     if (kind === Kinds.Chat) {
+      setSessionLabel(["On Air", script.title]);
       later(() => stationTurn(script.start), 400);
-    } else if (kind === Kinds.StreamSend) {
-      nextStreamSend();
-    } else {
-      later(nextStreamCopy, 400);
     }
   }
 
@@ -547,58 +509,41 @@ export const OnAir = () => {
     );
   }, [expectedMastery]);
 
-  // Typing on a real keyboard while copying
-  const typeRef = useRef(onTargetChar);
-  typeRef.current = onTargetChar;
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
-
-      const current = turnRef.current;
-      if (current.type !== "target" || current.input !== "type") return;
-
-      const char = e.key.toUpperCase();
-      if (e.key.length === 1 && e.key !== " " && alphaToMorseDict[char]) {
-        typeRef.current(char);
-        e.preventDefault();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   // Keep the newest line in view
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [bubbles, turn]);
 
-  function changeScript(step: number) {
-    const count = conversations.length;
-    setScriptId(conversations[(scriptIndex + step + count) % count].id);
-  }
+  const usesKey = isRunning && (turn.type === "free" || turn.type === "target");
+  const stationSending =
+    isRunning && turn.type === "station" && isPlaying !== undefined;
 
-  const usesKey =
-    isRunning &&
-    (turn.type === "free" || (turn.type === "target" && turn.input === "key"));
-  const usesKeyboard =
-    isRunning && turn.type === "target" && turn.input === "type";
+  const status =
+    turn.type === "choose"
+      ? "Choose your reply"
+      : turn.type === "target"
+        ? "Your turn: key the reply"
+        : turn.type === "free"
+          ? "Your turn: key anything, then K"
+          : stationSending
+            ? "Station sending"
+            : "Stand by";
 
-  return (
-    <div className="quiz on-air">
-      <div className="quiz__content">
-        {!isRunning && (
+  // ========== Setup =========== //
+  if (!isRunning) {
+    return (
+      <div className="quiz on-air">
+        <div className="quiz__content">
           <div className="practice-setup">
             <PracticeTabs />
 
             <SessionResults />
 
-            <SetupHeading>Format</SetupHeading>
-
             <ChoiceCards
               label="Format"
-              columns={1}
               selected={kind}
               onSelect={(k) => {
                 setPhase("standby");
@@ -612,180 +557,228 @@ export const OnAir = () => {
               }))}
             />
 
-            {kind !== Kinds.Chat && (
-              <OptionRow
-                label="Advance"
-                options={Object.values(Advances)}
-                selected={advance}
-                onSelect={setAdvance}
-                hint={advanceHints[advance]}
-              />
-            )}
-
             {kind === Kinds.Chat && (
               <>
-                <SetupHeading>Conversation</SetupHeading>
-
-                <div className="on-air__script">
-                  <button
-                    className="on-air__script__arrow"
-                    aria-label="Previous conversation"
-                    onClick={() => changeScript(-1)}
-                  >
-                    <ChevronLeftIcon />
-                  </button>
-                  <div className="on-air__script__text">
-                    <span>{script.title}</span>
-                    <span>{script.desc}</span>
-                    <span>
-                      {newChars.length === 0
-                        ? "Uses characters you've met"
-                        : `New to you: ${newChars.slice(0, 8).join(" ")}${newChars.length > 8 ? " ..." : ""}`}
-                    </span>
-                  </div>
-                  <button
-                    className="on-air__script__arrow"
-                    aria-label="Next conversation"
-                    onClick={() => changeScript(1)}
-                  >
-                    <ChevronRightIcon />
-                  </button>
-                </div>
-
-                <OptionRow
-                  label="Replies"
-                  options={Object.values(Styles)}
-                  selected={style}
-                  onSelect={setStyle}
-                  hint={styleHints[style]}
+                <SetupHeading>Level</SetupHeading>
+                <Segmented
+                  label="Level"
+                  options={Object.values(ChatLevels).map((l) => ({
+                    id: l,
+                    label: l,
+                  }))}
+                  selected={chatLevel}
+                  onSelect={setChatLevel}
+                  hint={chatLevelHints[chatLevel]}
                 />
 
-                <OptionRow
-                  label="Station text"
-                  options={Object.values(Reveals)}
-                  selected={reveal}
-                  onSelect={setReveal}
+                <SetupHeading>Conversation</SetupHeading>
+                <ChoiceCards
+                  label="Conversation"
+                  columns={1}
+                  selected={script.id}
+                  onSelect={setScriptId}
+                  cards={conversations.map((c) => {
+                    const fresh = newCharsByScript[c.id] ?? [];
+                    return {
+                      id: c.id,
+                      title: c.title,
+                      desc:
+                        fresh.length === 0
+                          ? c.desc
+                          : `${c.desc}. New to you: ${fresh.slice(0, 6).join(" ")}${fresh.length > 6 ? "..." : ""}`,
+                    };
+                  })}
                 />
               </>
             )}
-          </div>
-        )}
 
-        {isRunning && (
-          <div className="on-air__chat" ref={scrollRef}>
-            <div className="on-air__chat__lines" aria-live="polite">
-              {bubbles.map((bubble) => (
-                <ChatBubble
-                  key={bubble.id}
-                  bubble={bubble}
-                  onReveal={() =>
-                    updateBubble(bubble.id, (b) => ({
-                      ...b,
-                      shown: b.text.length,
-                    }))
-                  }
-                  onReplay={
-                    kind === Kinds.Chat &&
-                    turn.type !== "station" &&
-                    bubble.who === "station"
-                      ? () => playMorse(alphaToMorse(bubble.text))
-                      : undefined
+            {kind === Kinds.StreamCopy && (
+              <>
+                <SetupHeading>Level</SetupHeading>
+                <Segmented
+                  label="Level"
+                  options={streamChoices}
+                  selected={streamChoice}
+                  onSelect={setStreamChoice}
+                  hint={
+                    streamChoiceValue === "auto"
+                      ? `Starts where you left off (${streamLevels[storedStreamAutoLevel(progress)].name}) and moves up or down as you go.`
+                      : streamLevels[streamChoiceValue].desc
                   }
                 />
-              ))}
-
-              {turn.type === "choose" && (
-                <div className="on-air__choices">
-                  <span>Choose your reply</span>
-                  {turn.replies.map((reply) => (
-                    <button
-                      key={reply.text}
-                      className="btn btn--outlined"
-                      onClick={() => startTarget(reply.text, "key", reply)}
-                    >
-                      <span>{reply.text}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                <p className="on-air__keys-hint">
+                  On a keyboard: Space plays the word again, Enter the whole
+                  line, and Backspace undoes a letter.
+                </p>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        </div>
 
-      <div className="quiz__bottom">
-        {turn.type === "free" && isRunning && (
-          <button
-            className="btn btn--outlined on-air__over"
-            onClick={handOver}
-            disabled={!lastBubble?.free || lastBubble.text.trim() === ""}
-          >
-            <span>Over</span>
-          </button>
-        )}
-
-        {/* Mounted for the whole session, so the key doesn't jump about */}
-        {isRunning && !usesKeyboard && (
-          <div
-            className={clsx("on-air__key", !usesKey && "on-air__key--waiting")}
-          >
-            <MorseKeys
-              hint={expectedChar ? alphaToMorse(expectedChar) : undefined}
-              setGuess={(char) => {
-                if (turnRef.current.type === "free") onFreeChar(char);
-                else onTargetChar(char);
-              }}
-              onWordGap={onFreeWordGap}
-            />
-          </div>
-        )}
-
-        {usesKeyboard && (
-          <Keyboard setGuess={onTargetChar} layout="letters" />
-        )}
-
-        {!isRunning && (
+        <div className="quiz__bottom">
           <button className="btn btn--large" onClick={start}>
             <span>Start</span>
           </button>
-        )}
+        </div>
+      </div>
+    );
+  }
+
+  // ========== Stream copy =========== //
+  if (kind === Kinds.StreamCopy) {
+    return (
+      <div className="quiz on-air">
+        <StreamCopy choice={streamChoiceValue} />
+      </div>
+    );
+  }
+
+  // ========== Conversation =========== //
+  return (
+    <div className="quiz on-air">
+      <div className="quiz__content">
+        <div className="on-air__chat" ref={scrollRef}>
+          <div className="on-air__chat__lines" aria-live="polite">
+            {bubbles.map((bubble) => (
+              <ChatBubble
+                key={bubble.id}
+                bubble={bubble}
+                sending={
+                  stationSending && bubble.id === lastStationId(bubbles)
+                }
+                onReveal={() =>
+                  updateBubble(bubble.id, (b) => ({
+                    ...b,
+                    shown: b.text.length,
+                  }))
+                }
+                onReplay={
+                  turn.type !== "station" && bubble.who === "station"
+                    ? () => playMorse(alphaToMorse(bubble.text))
+                    : undefined
+                }
+              />
+            ))}
+
+            {turn.type === "choose" && (
+              <div className="on-air__choices">
+                {turn.replies.map((reply) => (
+                  <button
+                    key={reply.text}
+                    className="btn btn--outlined"
+                    onClick={() => startTarget(reply.text, reply)}
+                  >
+                    <span>{reply.text}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="quiz__bottom">
+        <div className="on-air__status" aria-live="polite">
+          <span
+            className={clsx("stream__led", stationSending && "stream__led--on")}
+            aria-hidden="true"
+          />
+          <span>{status}</span>
+          <small>
+            {Math.max(
+              Math.min(
+                turnsDoneRef.current + (turn.type === "station" ? 1 : 0),
+                script.turns,
+              ),
+              1,
+            )}
+            /{script.turns}
+          </small>
+          {turn.type === "free" && (
+            <button
+              className="btn btn--outlined on-air__over"
+              onClick={handOver}
+              disabled={!lastBubble?.free || lastBubble.text.trim() === ""}
+            >
+              <span>Over</span>
+            </button>
+          )}
+        </div>
+
+        {/* Mounted for the whole session, so the key doesn't jump about */}
+        <div className={clsx("on-air__key", !usesKey && "on-air__key--waiting")}>
+          <MorseKeys
+            hint={expectedChar ? alphaToMorse(expectedChar) : undefined}
+            setGuess={(char) => {
+              if (turnRef.current.type === "free") onFreeChar(char);
+              else onTargetChar(char);
+            }}
+            onWordGap={onFreeWordGap}
+          />
+        </div>
       </div>
     </div>
   );
 };
 
+const lastStationId = (bubbles: Bubble[]) =>
+  [...bubbles].reverse().find((b) => b.who === "station")?.id;
+
+// Auto's level as stored, for the setup's hint
+function storedStreamAutoLevel(progress: Progress): StreamLevel {
+  try {
+    const stored = JSON.parse(localStorage.getItem("streamAutoLevel") ?? "");
+    if (streamLevelIds.includes(stored)) return stored;
+  } catch {}
+  return recommendedStreamLevel(progress.receive);
+}
+
 interface ChatBubbleProps {
   bubble: Bubble;
+  sending: boolean;
   onReveal: () => void;
   onReplay?: () => void;
 }
 
-const ChatBubble = ({ bubble, onReveal, onReplay }: ChatBubbleProps) => {
-  const isStation = bubble.who === "station";
-
-  if (isStation) {
+const ChatBubble = ({ bubble, sending, onReveal, onReplay }: ChatBubbleProps) => {
+  if (bubble.who === "station") {
     const shown = bubble.shown ?? 0;
     const isHidden = shown < bubble.text.length;
 
     return (
-      <div className="bubble bubble--station">
-        <small>Station</small>
-        <button
-          className="bubble__text"
-          onClick={isHidden ? onReveal : onReplay}
-          disabled={!isHidden && !onReplay}
-          aria-label={
-            isHidden ? "Show the station's text" : "Play this line again"
-          }
-        >
-          <span>
-            {bubble.text.slice(0, shown)}
-            <span className="bubble__pending">
-              {bubble.text.slice(shown).replace(/[^ ]/g, "·")}
+      <div className={clsx("bubble bubble--station", sending && "bubble--sending")}>
+        <small>
+          <span className="bubble__led" aria-hidden="true" />
+          Station
+        </small>
+        <div className="bubble__row">
+          <div className="bubble__text">
+            <span>
+              {bubble.text.slice(0, shown)}
+              <span className="bubble__pending">
+                {bubble.text.slice(shown).replace(/[^ ]/g, "·")}
+              </span>
             </span>
-          </span>
-          {!isHidden && onReplay && <SpeakerIcon />}
-        </button>
+          </div>
+          {!sending && isHidden && (
+            <button
+              className="bubble__action"
+              onClick={onReveal}
+              aria-label="Show the station's text"
+            >
+              <EyeIcon />
+            </button>
+          )}
+          {!sending && onReplay && (
+            <button
+              className="bubble__action"
+              onClick={onReplay}
+              aria-label="Play this line again"
+            >
+              <ReplayIcon />
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -817,10 +810,9 @@ const ChatBubble = ({ bubble, onReveal, onReplay }: ChatBubbleProps) => {
                   className={clsx(
                     mark ? `bubble__char--${mark}` : "bubble__char--todo",
                     index === marks.length && "bubble__char--next",
-                    index === marks.length && bubble.miss && "bubble__char--miss",
                   )}
                 >
-                  {mark || !bubble.conceal ? char : "\u00b7"}
+                  {char}
                 </span>
               );
             })}

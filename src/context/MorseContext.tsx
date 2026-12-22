@@ -1,10 +1,12 @@
 import React, { createContext } from "react";
-import { ReceiveIcon } from "../icons/ReceiveIcon";
-import { HomeIcon } from "../icons/HomeIcon";
-import { SendIcon } from "../icons/SendIcon";
-import { OnAirIcon } from "../icons/LineIcons";
-import { TranslateIcon } from "../icons/TranslateIcon";
-import { DictionaryIcon } from "../icons/DictionaryIcon";
+import {
+  HomeLineIcon,
+  LearnIcon,
+  OnAirIcon,
+  ReceiveLineIcon,
+  SendLineIcon,
+  TranslateLineIcon,
+} from "../icons/LineIcons";
 import { Themes } from "../data/themes";
 import { Sources, Stats } from "../data/DataSources";
 import { Phase } from "../hooks/useQuiz";
@@ -210,12 +212,12 @@ export enum Modes {
 }
 
 export const ModeIcons: Record<Modes, React.ReactNode> = {
-  [Modes.Home]: <HomeIcon />,
-  [Modes.Send]: <SendIcon />,
-  [Modes.Receive]: <ReceiveIcon />,
+  [Modes.Home]: <HomeLineIcon />,
+  [Modes.Send]: <SendLineIcon />,
+  [Modes.Receive]: <ReceiveLineIcon />,
   [Modes.OnAir]: <OnAirIcon />,
-  [Modes.Learn]: <DictionaryIcon />,
-  [Modes.Translate]: <TranslateIcon />,
+  [Modes.Learn]: <LearnIcon />,
+  [Modes.Translate]: <TranslateLineIcon />,
 };
 
 interface ContextProps {

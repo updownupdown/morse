@@ -6,10 +6,10 @@ A web app for learning Morse code by sending and receiving.
 
 ## What's in it
 
-- **Learn**: every code with its sound, coloured by how well you know it.
+- **Learn**: every code with its sound, a list of the characters you miss most, learning and know, and a guide to timing.
 - **Practice**
-  - **Send** and **Receive** drills over lessons, words, pangrams, characters, numbers and abbreviations. Lessons follow the Koch order: start with two characters and unlock the next at 90% accuracy.
-  - **On Air**: a conversation with a station in Morse, with guided, multiple-choice and free replies, plus endless stream drills for sending and copying.
+  - **Send** and **Receive**: Auto practice follows the Koch order, starting with two characters and adding the next once you know them. Specific drills cover letters, numbers, symbols, words, sentences and abbreviations.
+  - **On Air**: a conversation with a station in Morse at three levels, and stream copy, which plays line after line to type, with levels from Beginner to Hard (or Auto, which moves with you) and controls to replay a word or line, undo a letter or show one.
 - **Translate**: text to Morse and back.
 
 It keys with a straight key or Iambic A, Iambic B and Ultimatic paddles, by touch, mouse or keyboard. Progress is remembered per character in the browser, and weak characters come up more often. The app installs to a home screen and works offline. Vibration and an on-screen light can stand in for sound.

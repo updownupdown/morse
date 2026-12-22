@@ -3,10 +3,12 @@ import clsx from "clsx";
 import "./TabBar.scss";
 import { Modes, MorseContext } from "../context/MorseContext";
 import { modeToHash } from "../hooks/useHashRoute";
-import { HomeIcon } from "../icons/HomeIcon";
-import { DictionaryIcon } from "../icons/DictionaryIcon";
-import { MorseMachineIcon } from "../icons/MorseMachineIcon";
-import { TranslateIcon } from "../icons/TranslateIcon";
+import {
+  HomeLineIcon,
+  KeyIcon,
+  LearnIcon,
+  TranslateLineIcon,
+} from "../icons/LineIcons";
 
 export const practiceModes = [Modes.Send, Modes.Receive, Modes.OnAir];
 
@@ -24,10 +26,10 @@ export const TabBar = ({ placement }: Props) => {
     useContext(MorseContext);
 
   const tabs = [
-    { title: "Home", mode: Modes.Home, icon: <HomeIcon /> },
-    { title: "Learn", mode: Modes.Learn, icon: <DictionaryIcon /> },
-    { title: "Practice", mode: lastPracticeMode, icon: <MorseMachineIcon /> },
-    { title: "Translate", mode: Modes.Translate, icon: <TranslateIcon /> },
+    { title: "Home", mode: Modes.Home, icon: <HomeLineIcon /> },
+    { title: "Learn", mode: Modes.Learn, icon: <LearnIcon /> },
+    { title: "Practice", mode: lastPracticeMode, icon: <KeyIcon /> },
+    { title: "Translate", mode: Modes.Translate, icon: <TranslateLineIcon /> },
   ];
 
   const hidden = isSessionPhase(phase);

@@ -19,9 +19,12 @@ import { alphaToMorse } from "../data/alphaToMorse";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { Practice } from "./Practice";
 import { useAudioContext } from "../context/AudioContext";
-import { SendIcon } from "../icons/SendIcon";
-import { ReceiveIcon } from "../icons/ReceiveIcon";
-import { ChevronDownIcon, OnAirIcon } from "../icons/LineIcons";
+import {
+  ChevronDownIcon,
+  OnAirIcon,
+  ReceiveLineIcon,
+  SendLineIcon,
+} from "../icons/LineIcons";
 import { ChoiceCards, IconTabs, SetupHeading } from "./PracticeSetup";
 import { SessionMeters, SessionResults, UnlockedNotice } from "./SessionResults";
 
@@ -123,8 +126,8 @@ export const Send = () => {
 };
 
 const practiceTabs = [
-  { id: Modes.Send, label: "Send", icon: <SendIcon /> },
-  { id: Modes.Receive, label: "Receive", icon: <ReceiveIcon /> },
+  { id: Modes.Send, label: "Send", icon: <SendLineIcon /> },
+  { id: Modes.Receive, label: "Receive", icon: <ReceiveLineIcon /> },
   { id: Modes.OnAir, label: "On Air", icon: <OnAirIcon /> },
 ];
 
