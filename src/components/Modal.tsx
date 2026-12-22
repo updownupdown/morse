@@ -3,6 +3,7 @@ import { CloseIcon } from "../icons/CloseIcon";
 import "./Modal.scss";
 import { Menus, MorseContext } from "../context/MorseContext";
 import { Tabs } from "./Tabs";
+import { ShownMenuContext } from "../hooks/useModalPresence";
 
 // The sections of Settings, each its own modal
 const settingsTabs = [
@@ -13,14 +14,16 @@ const settingsTabs = [
 ];
 
 const SettingsNav = () => {
-  const { selectedMenu, setSelectedMenu } = useContext(MorseContext);
+  const { setSelectedMenu } = useContext(MorseContext);
+  // Not selectedMenu: that is already None while the modal fades out
+  const shownMenu = useContext(ShownMenuContext);
 
   return (
     <div className="modal__nav">
       <Tabs
         label="Settings sections"
         tabs={settingsTabs}
-        selected={selectedMenu}
+        selected={shownMenu}
         onSelect={setSelectedMenu}
       />
     </div>
@@ -42,7 +45,8 @@ interface Props {
 }
 
 export const Modal = ({ title, children, showTitle = true }: Props) => {
-  const { setSelectedMenu, selectedMenu } = useContext(MorseContext);
+  const { setSelectedMenu } = useContext(MorseContext);
+  const shownMenu = useContext(ShownMenuContext);
 
   // Escape closes the modal
   useEffect(() => {
@@ -124,7 +128,7 @@ export const Modal = ({ title, children, showTitle = true }: Props) => {
           <CloseIcon />
         </button>
       </div>
-      {settingsTabs.some((tab) => tab.id === selectedMenu) && <SettingsNav />}
+      {settingsTabs.some((tab) => tab.id === shownMenu) && <SettingsNav />}
       <div className="modal__content">{children}</div>
     </div>
   );

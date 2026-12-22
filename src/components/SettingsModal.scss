@@ -116,20 +116,6 @@
         color: rgba(var(--text-rgb), 0.5);
       }
 
-      .setting-close-btn {
-        svg {
-          width: 18px;
-          height: 18px;
-          fill: rgba(var(--text-rgb), 0.55);
-        }
-
-        @media (hover: hover) {
-          &:hover svg {
-            fill: var(--accent-btn-hover);
-          }
-        }
-      }
-
       .reset-btn {
         margin-right: 4px;
         color: var(--accent-btn);
