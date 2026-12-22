@@ -1,7 +1,7 @@
 // Stream copy: levels, what each one plays, and how Auto moves between
 // them. Plain functions, so they can be tested without audio.
 import { words } from "./words";
-import { phrases } from "./conversations";
+import { radioLine, sentences } from "./sentences";
 import { shuffle } from "./DataSources";
 import { CharStat, mastery, wordsFromChars } from "../progress/progress";
 import { letters } from "./chars";
@@ -14,6 +14,8 @@ export type StreamLevelSpec = {
   desc: string;
   // Each word plays on its own, and the next waits until it's copied
   byWord: boolean;
+  // Character speed, in words per minute
+  wpm: number;
   // Extra space between characters and words (Farnsworth factor)
   spacing: number;
   // A wrong character has to be tried again before moving on
@@ -29,6 +31,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     name: "Beginner",
     desc: "Short words, one at a time, well spaced. Try each letter until it's right.",
     byWord: true,
+    wpm: 13,
     spacing: 4,
     strict: true,
     slots: true,
@@ -36,8 +39,9 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
   },
   2: {
     name: "Easy",
-    desc: "A few words, played one word at a time. Mistakes are marked and you carry on.",
+    desc: "Short sentences, played one word at a time. Mistakes are marked and you carry on.",
     byWord: true,
+    wpm: 15,
     spacing: 3,
     strict: false,
     slots: true,
@@ -47,6 +51,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     name: "Medium",
     desc: "Whole sentences played straight through, with a little extra spacing.",
     byWord: false,
+    wpm: 18,
     spacing: 2,
     strict: false,
     slots: true,
@@ -54,8 +59,9 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
   },
   4: {
     name: "Hard",
-    desc: "Whole sentences at full speed, with no blanks to show what's coming.",
+    desc: "Sentences and on-air exchanges at speed, with no blanks to show what's coming.",
     byWord: false,
+    wpm: 20,
     spacing: 1,
     strict: false,
     slots: false,
@@ -96,7 +102,8 @@ export function nextAutoLevel(
 }
 
 const shortWords = words.filter((w) => w.length >= 2 && w.length <= 4);
-const mediumWords = words.filter((w) => w.length >= 2 && w.length <= 5);
+const wordCount = (line: string) => line.split(" ").length;
+const shortSentences = sentences.filter((line) => wordCount(line) <= 4);
 
 // A batch of lines to copy at a level. Beginners get words they can spell
 // with the characters they've met, once there are enough of them.
@@ -115,14 +122,13 @@ export function streamLines(
   }
 
   if (level === 2) {
-    return Array.from({ length: 8 }, () =>
-      Array.from({ length: 2 + Math.floor(random() * 2) }, () =>
-        pick(mediumWords),
-      )
-        .join(" ")
-        .toUpperCase(),
-    );
+    return shuffle(shortSentences).slice(0, 8);
   }
 
-  return shuffle(phrases);
+  // Medium: mostly sentences, now and then an on-air line.
+  // Hard: half and half.
+  const radioShare = level === 3 ? 0.2 : 0.5;
+  return shuffle(sentences)
+    .slice(0, 10)
+    .map((line) => (random() < radioShare ? radioLine(random) : line));
 }

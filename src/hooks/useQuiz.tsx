@@ -18,6 +18,7 @@ import {
   QuizState,
   startQuiz,
 } from "../quiz/quizState";
+import { buildSchedule } from "../morse/timing";
 import "./useQuiz.scss";
 import { useAudioContext } from "../context/AudioContext";
 
@@ -89,6 +90,34 @@ export const useQuiz = () => {
     }
   }
 
+  // How long the sound itself takes before you could answer: the character
+  // (or word) played in Receive, or keying the character in Send. Taken
+  // off the response time, so only thinking time counts.
+  function soundMs(state: QuizState, char: string) {
+    const { settings, selectedMode } = latestRef.current;
+    const length = (text: string) =>
+      buildSchedule(
+        alphaToMorse(text),
+        settings[Setting.UnitTime],
+        settings[Setting.Farnsworth],
+      ).duration;
+
+    if (selectedMode !== Modes.Receive) {
+      // Keying it, then the pause that ends the character
+      return (
+        length(char) * 2 +
+        settings[Setting.UnitTime] * 3 * settings[Setting.Farnsworth]
+      );
+    }
+
+    const autoPlaySetting = settings[Setting.AutoPlay];
+    if (autoPlaySetting === AutoPlay.Letter) return length(char);
+    if (autoPlaySetting === AutoPlay.Word && state.letterIndex === 0) {
+      return length(currentWord(state) ?? char);
+    }
+    return 0;
+  }
+
   const submitGuess = useCallback((guess: string) => {
     const previous = quizRef.current;
     const { skill, quizSource, phase } = latestRef.current;
@@ -103,7 +132,11 @@ export const useQuiz = () => {
     if (!next.last.correct) return;
 
     // Each character is logged once: right first time, or not
-    record(skill, next.last.char, next.last.firstTry);
+    const responseMs =
+      next.last.ms === undefined
+        ? undefined
+        : Math.max(next.last.ms - soundMs(previous, next.last.char), 0);
+    record(skill, next.last.char, next.last.firstTry, responseMs);
 
     if (next.done) {
       const { progress, completeLesson } = latestRef.current;

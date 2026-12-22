@@ -11,6 +11,7 @@ import { useProgress } from "../context/ProgressContext";
 import {
   CharStat,
   charsForView,
+  kochOrder,
   ProgressView,
   Skill,
 } from "../progress/progress";
@@ -175,7 +176,14 @@ const skillNames: Record<string, Skill> = {
   Receiving: "receive",
 };
 
-const allChars = [...letters, ...digits, ...punctuation];
+// The 40 characters of the lessons, in the order they're taught, then any
+// other character you've practised (e.g. in the Symbols drill)
+function progressChars(stats: Record<string, CharStat>) {
+  const extra = [...letters, ...digits, ...punctuation].filter(
+    (char) => !kochOrder.includes(char) && stats[char]?.attempts,
+  );
+  return [...kochOrder, ...extra];
+}
 
 const viewKeys: Record<Views, ProgressView> = {
   [Views.Missed]: "missed",
@@ -190,7 +198,7 @@ const emptyMessages: Record<Views, string> = {
   [Views.Missed]: "No mistakes yet. Characters you get wrong will show here.",
   [Views.Learning]: "Characters you've started on will show here.",
   [Views.Known]:
-    "A character counts as known once you get it right most of the time, over at least eight tries.",
+    "A character counts as known once you get it right, and quickly, most of the time over at least eight tries.",
   [Views.New]: "You've tried every character.",
 };
 
@@ -207,6 +215,7 @@ const ProgressList = ({ player }: { player: Player }) => {
   const skill = skillNames[skillName] ?? "receive";
   const currentView = Object.values(Views).includes(view) ? view : Views.Missed;
   const stats = progress[skill];
+  const allChars = progressChars(stats);
 
   const counts = Object.values(Views).map(
     (v) => [v, charsForView(viewKeys[v], stats, allChars).length] as const,
@@ -273,6 +282,8 @@ const ProgressList = ({ player }: { player: Player }) => {
                         {misses(stat) > 0
                           ? `missed ${misses(stat)} of ${stat.attempts}`
                           : `${stat.attempts} right`}
+                        {stat.time !== undefined &&
+                          `, ${(Math.max(stat.time, 100) / 1000).toFixed(1)}s to answer`}
                       </span>
                     </span>
                   ) : (

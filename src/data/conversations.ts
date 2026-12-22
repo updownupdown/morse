@@ -215,40 +215,6 @@ export const conversations: Conversation[] = [
   },
 ];
 
-// Short sentences for copying by ear
-export const phrases = [
-  "THE TRAIN LEAVES AT NOON",
-  "SEND MORE COFFEE",
-  "ALL IS WELL HERE",
-  "MEET ME AT THE STATION",
-  "THE SHIP SAILS AT DAWN",
-  "RAIN IS ON THE WAY",
-  "PLEASE CALL HOME",
-  "WE ARRIVE ON FRIDAY",
-  "THE KEY IS UNDER THE MAT",
-  "GOOD LUCK TO YOU",
-  "HOLD THE LINE",
-  "THE WIRE IS DOWN",
-  "SNOW IN THE NORTH PASS",
-  "BRING A WARM COAT",
-  "THE MOON IS FULL TONIGHT",
-  "SEE YOU IN THE MORNING",
-  "LIGHTS OUT AT TEN",
-  "THE BRIDGE IS CLOSED",
-  "WAIT FOR MY SIGNAL",
-  "TEA IS AT FOUR",
-  "NO NEWS IS GOOD NEWS",
-  "KEEP A STEADY HAND",
-  "THE MAIL CAME EARLY",
-  "TURN LEFT AT THE MILL",
-  "HAPPY BIRTHDAY TO YOU",
-  "THE RIVER IS RISING",
-  "PAY ON ARRIVAL",
-  "LISTEN FOR THE BELL",
-  "SUPPER IS READY",
-  "FAIR WINDS AND CALM SEAS",
-];
-
 // Every character a conversation asks you to send or copy
 export function conversationChars(conversation: Conversation) {
   const chars = new Set<string>();

@@ -36,7 +36,7 @@ function App() {
   const lastPracticeMode =
     storedPracticeMode !== null && practiceModes.includes(storedPracticeMode)
       ? storedPracticeMode
-      : Modes.Send;
+      : Modes.Receive;
 
   const [route, setRoute] = useHashRoute(lastPracticeMode);
   const selectedMode = route.mode;

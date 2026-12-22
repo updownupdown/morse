@@ -6,8 +6,12 @@ export type Skill = "send" | "receive";
 export type CharStat = {
   attempts: number;
   correct: number;
-  // Recent accuracy, 0-1; newer attempts weigh more
+  // Recent accuracy, 0-1; newer attempts weigh more. A right answer that
+  // came slowly counts for half, so a character isn't known until it's
+  // both right and quick.
   score: number;
+  // Recent response time in ms (thinking time, not counting the sound)
+  time?: number;
 };
 
 export type Mastery = "new" | "learning" | "known";
@@ -54,6 +58,11 @@ export function normalizeProgress(stored: unknown): Progress {
 }
 
 const scoreRate = 0.2;
+const timeRate = 0.3;
+// Longer than this to answer (after the sound) is slow
+export const slowResponseMs = 3000;
+// Longer than this and you were probably away: the time isn't counted
+const ignoreResponseMs = 20000;
 const knownAttempts = 8;
 const knownScore = 0.85;
 
@@ -68,18 +77,32 @@ export function recordAttempt(
   char: string,
   correct: boolean,
   today: Date = new Date(),
+  // How long the answer took, when it was timed
+  responseMs?: number,
 ): Progress {
   const key = char.toUpperCase();
   const prev = progress[skill][key] ?? { attempts: 0, correct: 0, score: 0 };
-  const hit = correct ? 1 : 0;
+  const timed =
+    correct &&
+    responseMs !== undefined &&
+    responseMs >= 0 &&
+    responseMs <= ignoreResponseMs;
+  const slow = timed && responseMs > slowResponseMs;
+  const hit = correct ? (slow ? 0.5 : 1) : 0;
 
   const stat: CharStat = {
     attempts: prev.attempts + 1,
-    correct: prev.correct + hit,
+    correct: prev.correct + (correct ? 1 : 0),
     // The first attempt sets the score outright
     score:
       prev.attempts === 0 ? hit : prev.score + (hit - prev.score) * scoreRate,
   };
+  const time = timed
+    ? prev.time === undefined
+      ? responseMs
+      : prev.time + (responseMs - prev.time) * timeRate
+    : prev.time;
+  if (time !== undefined) stat.time = Math.round(time);
 
   const day = dayKey(today);
   const days =

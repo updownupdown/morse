@@ -17,6 +17,8 @@ export type QuizState = {
   missed: boolean;
   stats: Stats;
   startedAt: number;
+  // When the character being asked came up
+  askedAt: number;
   done: boolean;
   // What the last guess was, for anything that reacts to it
   last?: {
@@ -26,6 +28,8 @@ export type QuizState = {
     correct: boolean;
     // Right without an earlier miss on this character
     firstTry: boolean;
+    // From the character coming up to the right answer
+    ms?: number;
   };
 };
 
@@ -46,6 +50,7 @@ export function startQuiz(source: string[], now: number): QuizState {
       ),
     },
     startedAt: now,
+    askedAt: now,
     done: words.length === 0,
   };
 }
@@ -116,8 +121,14 @@ export function applyGuess(
   stats.wpm = calculateWPM(now - state.startedAt, stats.unitLength);
   stats.accuracy = accuracy(stats);
 
-  const last = { guess, char, correct: true, firstTry: !state.missed };
-  const next = { ...state, stats, missed: false, last };
+  const last = {
+    guess,
+    char,
+    correct: true,
+    firstTry: !state.missed,
+    ms: now - state.askedAt,
+  };
+  const next = { ...state, stats, missed: false, last, askedAt: now };
 
   if (letterIndex < word.length) return { ...next, letterIndex };
 

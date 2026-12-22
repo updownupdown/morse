@@ -18,7 +18,7 @@ import {
   streamLevels,
   streamLines,
 } from "../data/streamCopy";
-import { calculateWPM } from "../utils/utils";
+import { calculateWPM, wpmToUnit } from "../utils/utils";
 import { Keyboard } from "./Keyboard";
 import {
   BackspaceLineIcon,
@@ -90,6 +90,8 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
   // A line just finished, shown for a moment before the next
   const [between, setBetween] = useState(false);
 
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
   const lineRef = useRef(line);
   lineRef.current = line;
   const levelRef = useRef(level);
@@ -111,9 +113,13 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
     );
   }
 
+  // Each level has its own speed and spacing
   function play(text: string) {
-    const { spacing } = streamLevels[levelRef.current];
-    return playMorse(alphaToMorse(text), { farnsworth: spacing });
+    const { spacing, wpm } = streamLevels[levelRef.current];
+    return playMorse(alphaToMorse(text), {
+      farnsworth: spacing,
+      unitTime: wpmToUnit(wpm),
+    });
   }
 
   function pushStats(change: Partial<Stats>) {
@@ -136,7 +142,10 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
   // ---------- Lines ---------- //
   function nextLine() {
     if (queueRef.current.length === 0) {
-      queueRef.current = streamLines(levelRef.current, progress.receive);
+      queueRef.current = streamLines(
+        levelRef.current,
+        progressRef.current.receive,
+      );
     }
     const text = queueRef.current.shift()!;
     const fresh: Line = { id: nextIdRef.current++, text, marks: [] };
@@ -173,7 +182,7 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
         calculateMorseUnitLength(alphaToMorse(done.text)),
     });
 
-    setHistory((prev) => [...prev, done].slice(-3));
+    setHistory((prev) => [...prev, done].slice(-4));
     setBetween(true);
 
     // Auto moves up or down a level between lines
@@ -335,14 +344,16 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
           <LineText key={past.id} line={past} slots done />
         ))}
 
-        {line && !between && (
-          <LineText
-            line={line}
-            slots={spec.slots}
-            miss={miss}
-            listening={isPlaying !== undefined}
-          />
-        )}
+        <div className="stream__current">
+          {line && !between && (
+            <LineText
+              line={line}
+              slots={spec.slots}
+              miss={miss}
+              listening={isPlaying !== undefined}
+            />
+          )}
+        </div>
       </div>
 
       <div className="stream__status" aria-live="polite">
@@ -364,7 +375,9 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
                   ? "Copy the word"
                   : "Copy what you heard"}
         </span>
-        <small>{spec.name}</small>
+        <small>
+          {spec.name}, {spec.wpm} WPM
+        </small>
       </div>
 
       <div className="stream__controls">

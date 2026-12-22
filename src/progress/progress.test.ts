@@ -47,6 +47,30 @@ describe("recordAttempt", () => {
     expect(charMastery(p, "receive", "M")).toBe("learning");
   });
 
+  it("doesn't count a character known while answers are slow", () => {
+    let p = defaultProgress;
+    const now = new Date();
+    for (let i = 0; i < 20; i++) {
+      p = recordAttempt(p, "receive", "K", true, now, 6000);
+    }
+    expect(charMastery(p, "receive", "K")).toBe("learning");
+    expect(p.receive.K.correct).toBe(20);
+
+    for (let i = 0; i < 20; i++) {
+      p = recordAttempt(p, "receive", "K", true, now, 900);
+    }
+    expect(charMastery(p, "receive", "K")).toBe("known");
+    expect(p.receive.K.time).toBeLessThan(1000);
+  });
+
+  it("ignores the time of a very long pause", () => {
+    let p = recordAttempt(defaultProgress, "send", "K", true, new Date(), 60000);
+    expect(p.send.K.time).toBeUndefined();
+    expect(p.send.K.score).toBe(1);
+    p = recordAttempt(p, "send", "K", true, new Date(), 1200);
+    expect(p.send.K.time).toBe(1200);
+  });
+
   it("logs each practice day once", () => {
     let p = recordAttempt(defaultProgress, "send", "K", true, day("2026-11-10"));
     p = recordAttempt(p, "send", "K", true, day("2026-11-10"));

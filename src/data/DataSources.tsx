@@ -1,6 +1,6 @@
 import { words } from "./words";
 import { digits, punctuation, letters } from "./chars";
-import { pangrams } from "./pangrams";
+import { sentences } from "./sentences";
 import { abbreviations } from "./abbreviations";
 import {
   buildLesson,
@@ -130,7 +130,7 @@ export function getWordSet(
     case Sources.Words:
       return shuffle(words).slice(0, qty);
     case Sources.Pangrams:
-      return shuffle(pangrams).slice(0, qty);
+      return shuffle(sentences).slice(0, qty);
     case Sources.Abbreviations:
       return shuffle(abbreviations.map((a) => a.code)).slice(0, qty);
     case Sources.Numbers:

@@ -66,16 +66,18 @@
 
 .learn-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
 }
 
 // Highlighted while its code plays
 @mixin playing {
   @include panel-selected;
 
-  &:hover {
-    @include panel-selected;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-selected;
+    }
   }
 }
 
@@ -85,18 +87,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 78px;
-  padding: 8px 4px;
+  gap: 7px;
+  height: 68px;
+  padding: 6px 2px;
 
   &__text {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 500;
     line-height: 1;
   }
 
-  &:hover {
-    @include panel-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-hover;
+    }
   }
 
   &--playing {
@@ -161,8 +165,10 @@
     color: rgba(var(--text-rgb), 0.7);
   }
 
-  &:hover {
-    @include panel-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-hover;
+    }
   }
 
   &--playing {
@@ -205,8 +211,10 @@
     text-align: center;
   }
 
-  &:hover {
-    @include panel-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-hover;
+    }
   }
 
   &--selected {
@@ -287,8 +295,10 @@
     }
   }
 
-  &:hover {
-    @include panel-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-hover;
+    }
   }
 
   &--playing {

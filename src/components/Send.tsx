@@ -126,8 +126,8 @@ export const Send = () => {
 };
 
 const practiceTabs = [
-  { id: Modes.Send, label: "Send", icon: <SendLineIcon /> },
   { id: Modes.Receive, label: "Receive", icon: <ReceiveLineIcon /> },
+  { id: Modes.Send, label: "Send", icon: <SendLineIcon /> },
   { id: Modes.OnAir, label: "On Air", icon: <OnAirIcon /> },
 ];
 

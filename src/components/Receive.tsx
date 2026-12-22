@@ -22,7 +22,7 @@ export const Receive = () => {
 
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
 
-  const { setGuess, word, letterIndex, guess, unlocked } = useQuiz();
+  const { setGuess, word, letterIndex, guess, unlocked, stats } = useQuiz();
   const { progress } = useProgress();
 
   const [storedSource, setSource] = useLocalStorage<Sources>(
@@ -170,6 +170,12 @@ export const Receive = () => {
         {phase === "guess" && (
           <Keyboard
             setGuess={setGuess}
+            hint={
+              word !== undefined && letterIndex !== undefined
+                ? word[letterIndex]
+                : undefined
+            }
+            hintId={stats?.correct}
             layout={
               source === Sources.Auto
                 ? lessonChars(progress.lesson.receive)

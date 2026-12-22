@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   nextAutoLevel,
   recommendedStreamLevel,
+  streamLevelIds,
+  streamLevels,
   streamLines,
 } from "./streamCopy";
 
@@ -51,11 +53,21 @@ describe("streamLines", () => {
     });
   });
 
-  it("gives a few words at Easy", () => {
+  it("gives short sentences at Easy", () => {
     streamLines(2, {}).forEach((line) => {
       const count = line.split(" ").length;
       expect(count).toBeGreaterThanOrEqual(2);
-      expect(count).toBeLessThanOrEqual(3);
+      expect(count).toBeLessThanOrEqual(4);
     });
+  });
+
+  it("mixes on-air lines in at Hard", () => {
+    const lines = Array.from({ length: 20 }, () => streamLines(4, {})).flat();
+    expect(lines.some((line) => /\d/.test(line))).toBe(true);
+  });
+
+  it("plays faster at each level", () => {
+    const speeds = streamLevelIds.map((id) => streamLevels[id].wpm);
+    expect([...speeds].sort((a, b) => a - b)).toEqual(speeds);
   });
 });

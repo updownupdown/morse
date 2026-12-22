@@ -77,9 +77,11 @@
     height: 22px;
   }
 
-  &:hover {
-    color: var(--accent-btn-hover);
-    background: rgba(var(--background-light-rgb), 0.35);
+  @media (hover: hover) {
+    &:hover {
+      color: var(--accent-btn-hover);
+      background: rgba(var(--background-light-rgb), 0.35);
+    }
   }
 }
 

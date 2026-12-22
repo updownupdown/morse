@@ -12,7 +12,13 @@ import {
 interface ProgressContextProps {
   progress: Progress;
   // Log one attempt at a character
-  record: (skill: Skill, char: string, correct: boolean) => void;
+  // (with how long it took, in ms, when that was timed)
+  record: (
+    skill: Skill,
+    char: string,
+    correct: boolean,
+    responseMs?: number,
+  ) => void;
   // After a lesson round; returns the character unlocked, if any
   completeLesson: (skill: Skill, accuracy: number) => string | undefined;
   resetProgress: () => void;
@@ -30,8 +36,10 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const record = useCallback(
-    (skill: Skill, char: string, correct: boolean) => {
-      setProgress((prev) => recordAttempt(prev, skill, char, correct));
+    (skill: Skill, char: string, correct: boolean, responseMs?: number) => {
+      setProgress((prev) =>
+        recordAttempt(prev, skill, char, correct, new Date(), responseMs),
+      );
     },
     [setProgress],
   );

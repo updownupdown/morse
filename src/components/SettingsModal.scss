@@ -123,8 +123,10 @@
           fill: rgba(var(--text-rgb), 0.55);
         }
 
-        &:hover svg {
-          fill: var(--accent-btn-hover);
+        @media (hover: hover) {
+          &:hover svg {
+            fill: var(--accent-btn-hover);
+          }
         }
       }
 
@@ -133,8 +135,10 @@
         color: var(--accent-btn);
         font-weight: 300;
 
-        &:not(:disabled):hover {
-          color: var(--accent-btn-light);
+        @media (hover: hover) {
+          &:not(:disabled):hover {
+            color: var(--accent-btn-light);
+          }
         }
         &:disabled {
           color: rgba(var(--white-rgb), 0.4);
@@ -210,11 +214,13 @@
           background: rgba(var(--text-rgb), 0.5);
         }
 
-        &:hover {
-          background: rgba(var(--background-light-rgb), 1);
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--background-light-rgb), 1);
 
-          .setting-toggle__plate {
-            background: rgba(var(--text-rgb), 0.8);
+            .setting-toggle__plate {
+              background: rgba(var(--text-rgb), 0.8);
+            }
           }
         }
       }
@@ -228,8 +234,10 @@
           background: rgba(var(--white-rgb), 1);
         }
 
-        &:hover {
-          background: rgba(var(--accent-btn-hover-rgb), 1);
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--accent-btn-hover-rgb), 1);
+          }
         }
       }
     }

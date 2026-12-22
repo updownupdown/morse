@@ -140,9 +140,11 @@
       height: 19px;
     }
 
-    &:hover {
-      background: rgba(var(--text-rgb), 0.06);
-      color: var(--accent-input-light);
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(var(--text-rgb), 0.06);
+        color: var(--accent-input-light);
+      }
     }
   }
 

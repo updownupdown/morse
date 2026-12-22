@@ -256,7 +256,7 @@ export const MorseContext = createContext<ContextProps>({
   selectedMode: Modes.Home,
   routeParam: undefined,
   setSelectedMode: () => {},
-  lastPracticeMode: Modes.Send,
+  lastPracticeMode: Modes.Receive,
   hasPracticed: false,
   phase: "standby",
   setPhase: () => {},
