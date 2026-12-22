@@ -9,13 +9,12 @@ export const modeRoutes: Record<Modes, string> = {
   [Modes.Send]: "practice/send",
   [Modes.Receive]: "practice/receive",
   [Modes.OnAir]: "practice/on-air",
-  [Modes.Play]: "play",
   [Modes.Translate]: "translate",
 };
 
 export type Route = {
   mode: Modes;
-  // Anything after the mode's own path, e.g. the game in "#/play/rain"
+  // Anything after the mode's own path
   param?: string;
 };
 

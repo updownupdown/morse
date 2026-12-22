@@ -21,15 +21,7 @@ import {
 import "./useQuiz.scss";
 import { useAudioContext } from "../context/AudioContext";
 
-// "play" is a game in progress: the tab bar hides, as for a session,
-// but the header's quiz progress stays out of the way
-export type Phase =
-  | "standby"
-  | "prepare"
-  | "guess"
-  | "stats"
-  | "practice"
-  | "play";
+export type Phase = "standby" | "prepare" | "guess" | "stats" | "practice";
 
 export const useQuiz = () => {
   const {

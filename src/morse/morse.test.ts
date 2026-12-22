@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildSchedule, scheduleToVibration } from "./timing";
 import {
-  classifyGap,
   decodeChar,
   gapDurations,
-  KeyEvent,
   PressClassifier,
-  scoreTiming,
 } from "./decoder";
 
 describe("buildSchedule", () => {
@@ -84,32 +81,5 @@ describe("gaps", () => {
     const { charBreak, wordBreak } = gapDurations(80, 1);
     expect(wordBreak).toBeGreaterThan(charBreak);
     expect(gapDurations(80, 2).wordBreak).toBe(80 * 7 * 2);
-  });
-
-  it("classifies silences", () => {
-    expect(classifyGap(100, 100)).toBe("element");
-    expect(classifyGap(300, 100)).toBe("char");
-    expect(classifyGap(700, 100)).toBe("word");
-  });
-});
-
-describe("scoreTiming", () => {
-  // Builds key events from a schedule, optionally distorting element lengths
-  function keyed(morse: string, unit: number, stretch = (d: number) => d) {
-    return buildSchedule(morse, unit).tones.map(
-      (t): KeyEvent => ({ down: t.start, up: t.start + stretch(t.duration) }),
-    );
-  }
-
-  it("gives a perfect score to perfect timing, at any speed", () => {
-    expect(scoreTiming(keyed(".--. .- .-. .. ...", 80), 80).score).toBe(100);
-    expect(scoreTiming(keyed(".--. .- .-. .. ...", 110), 80).score).toBe(100);
-  });
-
-  it("marks down dahs that are too short", () => {
-    const sloppy = keyed(".--. .- .-. .. ...", 80, (d) => (d > 100 ? 170 : d));
-    const result = scoreTiming(sloppy, 80);
-    expect(result.score).toBeLessThan(80);
-    expect(result.ratio).toBeCloseTo(170 / 80);
   });
 });

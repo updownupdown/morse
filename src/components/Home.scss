@@ -180,22 +180,3 @@
     outline-offset: 2px;
   }
 }
-
-.home-credit {
-  margin-top: auto;
-  padding-top: 8px;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 300;
-  color: rgba(var(--text-rgb), 0.5);
-
-  a {
-    transition: 0.2s ease all;
-    color: var(--accent-input);
-    font-weight: 450;
-
-    &:hover {
-      color: var(--accent-input-hover);
-    }
-  }
-}

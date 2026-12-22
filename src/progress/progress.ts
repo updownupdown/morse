@@ -19,8 +19,6 @@ export type Progress = {
   lesson: Record<Skill, number>;
   // Days with any practice, as YYYY-MM-DD, oldest first
   days: string[];
-  // Best scores, by game or drill id
-  bests: Record<string, number>;
 };
 
 // The Koch method's usual order: start with two characters at full speed,
@@ -36,7 +34,6 @@ export const defaultProgress: Progress = {
   receive: {},
   lesson: { send: minLesson, receive: minLesson },
   days: [],
-  bests: {},
 };
 
 // Fills in anything missing from stored data (older versions, bad edits)
@@ -53,7 +50,6 @@ export function normalizeProgress(stored: unknown): Progress {
     receive: p.receive ?? {},
     lesson: { send: lesson("send"), receive: lesson("receive") },
     days: Array.isArray(p.days) ? p.days : [],
-    bests: p.bests ?? {},
   };
 }
 
