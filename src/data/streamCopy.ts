@@ -20,6 +20,8 @@ export type StreamLevelSpec = {
   strict: boolean;
   // Blanks show how many letters are coming
   slots: boolean;
+  // The on-screen keys show their codes
+  keyCodes: boolean;
 };
 
 export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
@@ -30,6 +32,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     spacing: 4,
     strict: true,
     slots: true,
+    keyCodes: true,
   },
   2: {
     name: "Easy",
@@ -38,6 +41,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     spacing: 3,
     strict: false,
     slots: true,
+    keyCodes: true,
   },
   3: {
     name: "Medium",
@@ -46,6 +50,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     spacing: 2,
     strict: false,
     slots: true,
+    keyCodes: false,
   },
   4: {
     name: "Hard",
@@ -54,6 +59,7 @@ export const streamLevels: Record<StreamLevel, StreamLevelSpec> = {
     spacing: 1,
     strict: false,
     slots: false,
+    keyCodes: false,
   },
 };
 

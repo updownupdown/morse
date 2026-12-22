@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import "./StreamCopy.scss";
-import { MorseContext } from "../context/MorseContext";
+import { Hints, MorseContext, Setting } from "../context/MorseContext";
 import { useAudioContext } from "../context/AudioContext";
 import { useProgress } from "../context/ProgressContext";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -70,7 +70,7 @@ function position(line: Line) {
 
 // Copy what you hear, line after line, until you go back
 export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
-  const { setStats, setSessionLabel } = useContext(MorseContext);
+  const { settings, setStats, setSessionLabel } = useContext(MorseContext);
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
   const { progress, record } = useProgress();
 
@@ -392,7 +392,11 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
         </button>
       </div>
 
-      <Keyboard setGuess={onChar} layout="plain" />
+      <Keyboard
+        setGuess={onChar}
+        layout="plain"
+        showMorse={spec.keyCodes && settings[Setting.Hints] !== Hints.Off}
+      />
     </div>
   );
 };
