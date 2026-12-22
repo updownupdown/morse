@@ -1,6 +1,7 @@
 import { words } from "./words";
 import { digits, punctuation, letters } from "./chars";
 import { sentences } from "./sentences";
+import { prosignChars } from "./alphaToMorse";
 import { abbreviations } from "./abbreviations";
 import {
   buildLesson,
@@ -20,6 +21,9 @@ export enum Sources {
   SpecialChars = "Special Characters",
   Numbers = "Numbers",
   Abbreviations = "Abbreviations",
+  Prosigns = "Prosigns",
+  // The characters picked out to work on (see focusChars)
+  Focus = "Focus",
 }
 
 // Auto comes first and suits most people; the rest are specific drills.
@@ -28,12 +32,58 @@ export const drillSources = [
   Sources.Letters,
   Sources.Numbers,
   Sources.SpecialChars,
+  Sources.Prosigns,
   Sources.Words,
   Sources.Pangrams,
   Sources.Abbreviations,
 ];
-export const sendSources = [Sources.Auto, ...drillSources, Sources.Practice];
-export const receiveSources = [Sources.Auto, ...drillSources];
+export const sendSources = [
+  Sources.Auto,
+  ...drillSources,
+  Sources.Practice,
+  Sources.Focus,
+];
+export const receiveSources = [Sources.Auto, ...drillSources, Sources.Focus];
+
+// ========== Focus ========== //
+// The characters picked to work on, e.g. the ones missed in a session.
+// Kept in storage so any screen can set them before opening practice.
+const focusKey = "focusChars";
+
+export function readFocusChars(): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(focusKey) ?? "[]");
+    return Array.isArray(stored)
+      ? stored.filter((c) => typeof c === "string" && c.length === 1)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// The lesson characters that go with the focus ones, to tell them apart
+export function focusCompanions(focus: string[], lesson: number) {
+  return kochOrder.slice(0, lesson).filter((c) => !focus.includes(c));
+}
+
+// Everything a Focus round can ask, for Receive's keyboard
+export function focusKeys(lesson: number) {
+  const focus = readFocusChars();
+  return [...focus, ...focusCompanions(focus, lesson)];
+}
+
+// Sets the focus characters, and makes Focus the source for a skill
+export function startFocus(chars: string[], skill: Skill) {
+  try {
+    localStorage.setItem(focusKey, JSON.stringify(chars.slice(0, 12)));
+    localStorage.setItem(
+      skill === "receive" ? "receiveSource" : "sendSource",
+      JSON.stringify(Sources.Focus),
+    );
+  } catch {
+    // Storage unavailable: nothing to carry over
+  }
+}
 
 // What each is called on screen (the enum values are what's stored)
 export const sourceLabels: Partial<Record<Sources, string>> = {
@@ -54,6 +104,8 @@ export const batchQty: Record<Sources, number> = {
   [Sources.SpecialChars]: 10,
   [Sources.Numbers]: 3,
   [Sources.Abbreviations]: 5,
+  [Sources.Prosigns]: 8,
+  [Sources.Focus]: 6,
 };
 
 // The characters each source draws on, for its "known" count
@@ -71,6 +123,10 @@ export function sourceChars(source: Sources): string[] {
       return digits;
     case Sources.Abbreviations:
       return [...letters, ...digits];
+    case Sources.Prosigns:
+      return prosignChars;
+    case Sources.Focus:
+      return readFocusChars();
     default:
       return [];
   }
@@ -84,6 +140,12 @@ export type Stats = {
   wpm: number;
   charsTotal: number;
   charsDone: number;
+  // Accuracy over the last 50 characters, where it's tracked
+  recentAccuracy?: number;
+  // Average time to a right answer, after the sound (Send and Receive)
+  avgResponseMs?: number;
+  // Characters missed or slow this session, the worst first
+  trouble?: string[];
 };
 
 export const defaultStats: Stats = {
@@ -141,6 +203,25 @@ export function getWordSet(
       return chunk(weightedOrder(letters, stats).slice(0, qty), 5);
     case Sources.SpecialChars:
       return chunk(weightedOrder(punctuation, stats).slice(0, qty), 5);
+    case Sources.Prosigns:
+      // One at a time: each is a single code
+      return Array.from({ length: qty }, () =>
+        pickWeighted(prosignChars, stats),
+      );
+    case Sources.Focus: {
+      const focus = readFocusChars();
+      if (focus.length === 0) return [];
+      // Mostly the focus characters, with others from the lessons mixed in
+      // so there's something to tell them apart from
+      const others = focusCompanions(focus, progress.lesson[skill]);
+      return Array.from({ length: qty }, () =>
+        Array.from({ length: 5 }, () =>
+          others.length > 0 && Math.random() < 0.3
+            ? others[Math.floor(Math.random() * others.length)]
+            : pickWeighted(focus, stats),
+        ).join(""),
+      );
+    }
     default:
       return [];
   }

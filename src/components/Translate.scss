@@ -89,8 +89,62 @@
       }
     }
 
-    textarea + .translate-header {
+    textarea + .translate-header,
+    .translate-output + .translate-header {
       margin-top: 40px;
     }
   }
 }
+
+// The side that's read, not typed: each character kept whole, the one
+// playing lit
+.translate-output {
+  @include scrollbar-mixin;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px 0;
+  min-height: 180px;
+  max-height: 50vh;
+  padding: 16px 16px 64px;
+
+  border-radius: var(--box-radius);
+  background: rgba(var(--background-main-rgb), 1);
+  box-shadow: inset 0 0 0 1px rgba(var(--text-rgb), 0.05);
+
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 250;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: rgba(var(--text-rgb), 1);
+
+  @media (max-height: 700px) {
+    min-height: 160px;
+  }
+
+  &__char {
+    white-space: pre;
+    border-radius: 4px;
+    transition: 0.1s ease background, 0.1s ease color;
+
+    &--active {
+      background: rgba(var(--accent-input-rgb), 0.2);
+      color: var(--accent-input-light);
+    }
+  }
+
+  &__gap {
+    white-space: pre;
+  }
+
+  &--morse {
+    gap: 4px 0.6em;
+    letter-spacing: 0.05em;
+
+    .translate-output__char {
+      padding: 0 2px;
+    }
+  }
+  }

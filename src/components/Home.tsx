@@ -1,11 +1,22 @@
 import { useContext } from "react";
 import "./Home.scss";
-import { ModeIcons, Modes, MorseContext } from "../context/MorseContext";
+import {
+  dailyGoalMinutes,
+  ModeIcons,
+  Modes,
+  MorseContext,
+  Setting,
+} from "../context/MorseContext";
 import { modeToHash } from "../hooks/useHashRoute";
 import { ArrowRightIcon } from "../icons/ArrowRightIcon";
 import { ChevronRightIcon } from "../icons/LineIcons";
 import { useProgress } from "../context/ProgressContext";
-import { knownCount, kochOrder, streak } from "../progress/progress";
+import {
+  knownCount,
+  kochOrder,
+  practiceToday,
+  streak,
+} from "../progress/progress";
 
 export type HomeLink = {
   mode: Modes;
@@ -26,7 +37,11 @@ const sections: { title: string; links: HomeLink[] }[] = [
     title: "Reference",
     links: [
       { mode: Modes.Learn, title: "Learn", desc: "Every code, with sound" },
-      { mode: Modes.Translate, title: "Translate", desc: "Text to Morse and back" },
+      {
+        mode: Modes.Translate,
+        title: "Translate",
+        desc: "Text to Morse and back",
+      },
     ],
   },
 ];
@@ -50,6 +65,45 @@ export const HomeTile = ({ mode, title, desc }: HomeLink) => {
       </span>
       <ChevronRightIcon />
     </a>
+  );
+};
+
+// Today's practice against the daily goal
+const TodayGoal = () => {
+  const { settings } = useContext(MorseContext);
+  const { progress } = useProgress();
+  const goal = dailyGoalMinutes[settings[Setting.DailyGoal]] ?? 0;
+  if (goal === 0) return null;
+
+  const minutes = Math.floor(practiceToday(progress) / 60000);
+  const share = Math.min(minutes / goal, 1);
+  const days = streak(progress.days);
+  const radius = 16;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <div className={`home-today ${share >= 1 ? "home-today--met" : ""}`}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r={radius} />
+        <circle
+          cx="20"
+          cy="20"
+          r={radius}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - share)}
+        />
+      </svg>
+      <span className="home-today__text">
+        <b>
+          {share >= 1
+            ? `Goal met: ${minutes} min today`
+            : `${minutes} of ${goal} min today`}
+        </b>
+        <span>
+          {days > 1 ? `${days}-day streak` : "Daily goal, set in Settings"}
+        </span>
+      </span>
+    </div>
   );
 };
 
@@ -86,6 +140,8 @@ export const Home = () => {
         </span>
         <ArrowRightIcon />
       </button>
+
+      <TodayGoal />
 
       {sections.map((section) => (
         <section key={section.title} className="home-section">

@@ -6,9 +6,7 @@ export type Skill = "send" | "receive";
 export type CharStat = {
   attempts: number;
   correct: number;
-  // Recent accuracy, 0-1; newer attempts weigh more. A right answer that
-  // came slowly counts for half, so a character isn't known until it's
-  // both right and quick.
+  // Recent accuracy, 0-1; newer attempts weigh more
   score: number;
   // Recent response time in ms (thinking time, not counting the sound)
   time?: number;
@@ -23,6 +21,8 @@ export type Progress = {
   lesson: Record<Skill, number>;
   // Days with any practice, as YYYY-MM-DD, oldest first
   days: string[];
+  // Time spent practising, in ms, by day (YYYY-MM-DD)
+  practiceMs: Record<string, number>;
 };
 
 // The Koch method's usual order: start with two characters at full speed,
@@ -38,6 +38,7 @@ export const defaultProgress: Progress = {
   receive: {},
   lesson: { send: minLesson, receive: minLesson },
   days: [],
+  practiceMs: {},
 };
 
 // Fills in anything missing from stored data (older versions, bad edits)
@@ -54,6 +55,8 @@ export function normalizeProgress(stored: unknown): Progress {
     receive: p.receive ?? {},
     lesson: { send: lesson("send"), receive: lesson("receive") },
     days: Array.isArray(p.days) ? p.days : [],
+    practiceMs:
+      p.practiceMs && typeof p.practiceMs === "object" ? p.practiceMs : {},
   };
 }
 
@@ -87,12 +90,11 @@ export function recordAttempt(
     responseMs !== undefined &&
     responseMs >= 0 &&
     responseMs <= ignoreResponseMs;
-  const slow = timed && responseMs > slowResponseMs;
-  const hit = correct ? (slow ? 0.5 : 1) : 0;
+  const hit = correct ? 1 : 0;
 
   const stat: CharStat = {
     attempts: prev.attempts + 1,
-    correct: prev.correct + (correct ? 1 : 0),
+    correct: prev.correct + hit,
     // The first attempt sets the score outright
     score:
       prev.attempts === 0 ? hit : prev.score + (hit - prev.score) * scoreRate,
@@ -117,12 +119,51 @@ export function recordAttempt(
   };
 }
 
+// Usually right lately, over enough tries (speed aside)
+export function isSolid(stat: CharStat | undefined) {
+  return (
+    stat !== undefined &&
+    stat.attempts >= knownAttempts &&
+    stat.score >= knownScore
+  );
+}
+
+// Answers have been taking a while lately
+export function isSlow(stat: CharStat | undefined) {
+  return stat?.time !== undefined && stat.time > slowResponseMs;
+}
+
+// Known: right most of the time, and quick about it. Speed only decides
+// "known"; it never holds back a new character (see readyToUnlock).
 export function mastery(stat: CharStat | undefined): Mastery {
   if (!stat || stat.attempts === 0) return "new";
-  if (stat.attempts >= knownAttempts && stat.score >= knownScore) {
-    return "known";
-  }
+  if (isSolid(stat) && !isSlow(stat)) return "known";
   return "learning";
+}
+
+// Adds practice time to today's total; days past the last 400 are dropped
+export function addPracticeTime(
+  progress: Progress,
+  ms: number,
+  today: Date = new Date(),
+): Progress {
+  if (!(ms > 0)) return progress;
+  const day = dayKey(today);
+  const practiceMs = { ...progress.practiceMs };
+  practiceMs[day] = (practiceMs[day] ?? 0) + ms;
+
+  const keys = Object.keys(practiceMs);
+  if (keys.length > 400) {
+    keys
+      .sort()
+      .slice(0, keys.length - 400)
+      .forEach((k) => delete practiceMs[k]);
+  }
+  return { ...progress, practiceMs };
+}
+
+export function practiceToday(progress: Progress, today: Date = new Date()) {
+  return progress.practiceMs[dayKey(today)] ?? 0;
 }
 
 export function charMastery(progress: Progress, skill: Skill, char: string) {
@@ -186,29 +227,69 @@ export function advanceLesson(
   };
 }
 
-// Auto practice brings in a new character only once the newest one is
-// known and the batch just finished was accurate: new characters arrive
-// slowly, and only on top of a solid base
+// How much recent practice the unlock looks at: the last this-many
+// characters asked, misses included
+export const recentWindow = 50;
+// ...and the fewest it needs before it can judge
+export const recentMinimum = 25;
+
+// Auto practice brings in a new character once the newest one is solid
+// (right at least 85% of the time lately, over 8+ tries) and recent
+// accuracy, over the last 50 characters, is 90% or better. Speed isn't
+// part of it: slow characters are drilled more, but never hold you back.
 export function readyToUnlock(
   progress: Progress,
   skill: Skill,
-  batchAccuracy: number,
+  recentAccuracy: number,
 ): boolean {
   const level = progress.lesson[skill];
   const newest = kochOrder[level - 1];
 
   return (
     level < maxLesson &&
-    batchAccuracy >= lessonPassAccuracy &&
-    charMastery(progress, skill, newest) === "known"
+    recentAccuracy >= lessonPassAccuracy &&
+    isSolid(progress[skill][newest])
   );
+}
+
+// What stands between you and the next character, in words
+export function unlockStatus(
+  progress: Progress,
+  skill: Skill,
+  recentAccuracy?: number,
+): string {
+  const level = progress.lesson[skill];
+  const next = kochOrder[level];
+  const newest = kochOrder[level - 1];
+  if (!next) return "Every character unlocked";
+
+  const stat = progress[skill][newest];
+  const attempts = stat?.attempts ?? 0;
+  if (attempts < knownAttempts) {
+    return `${next} comes next, after ${knownAttempts - attempts} more tries at ${newest}`;
+  }
+  if (!isSolid(stat)) {
+    return `${next} comes next, once ${newest} is right 85% of the time (${Math.round((stat?.score ?? 0) * 100)}% lately)`;
+  }
+  if (recentAccuracy !== undefined && recentAccuracy < lessonPassAccuracy) {
+    return `${next} comes next, once recent accuracy reaches 90% (${Math.round(recentAccuracy)}% now)`;
+  }
+  return `${next} comes next, once recent accuracy is 90%+`;
+}
+
+// Accuracy over a list of recent results (true = right), as a percentage
+export function rollingAccuracy(results: boolean[]) {
+  const recent = results.slice(-recentWindow);
+  if (recent.length === 0) return 0;
+  return (recent.filter(Boolean).length / recent.length) * 100;
 }
 
 // ========== Adaptive picking ========== //
 // Weak and unseen characters come up more often
 export function charWeight(stat: CharStat | undefined) {
   if (!stat || stat.attempts === 0) return 3;
-  return 1 + 3 * (1 - stat.score);
+  // Slow characters come up more, as do the ones often missed
+  return 1 + 3 * (1 - stat.score) + (isSlow(stat) ? 1.5 : 0);
 }
 
 // Weighted order without repeats: weak characters tend to come first
@@ -272,7 +353,9 @@ export function buildLesson(
 
   for (let i = 0; i < groups; i++) {
     if (useWords && i % 2 === 1) {
-      set.push(spellable[Math.floor(random() * spellable.length)].toUpperCase());
+      set.push(
+        spellable[Math.floor(random() * spellable.length)].toUpperCase(),
+      );
       continue;
     }
 

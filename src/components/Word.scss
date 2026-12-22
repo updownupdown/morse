@@ -115,6 +115,19 @@
   @include size("md", 4px, 6px, 42px, 52px, 26px);
   @include size("lg", 8px, 10px, 80px, 100px, 50px);
 
+  // Prosigns: two letters run together, under a bar
+  .letter--prosign {
+    width: auto;
+    min-width: 2.4em;
+    padding: 0 0.25em;
+
+    span {
+      font-size: 0.6em !important;
+      text-decoration: overline;
+      letter-spacing: 0.04em;
+    }
+  }
+
   // ========== Receive ========== //
   // The letter being asked stays hidden, so it's copied by ear; the hint
   // lights its key instead (see Keyboard). A wrong guess shows the answer,

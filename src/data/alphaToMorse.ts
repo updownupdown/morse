@@ -1,4 +1,17 @@
 export const maxCodeLength = 6;
+
+// ========== Prosigns ========== //
+// Procedural signals sent as one run-together code. Four share a code with
+// a punctuation mark; SK gets a private character of its own.
+export const skChar = "\uE000";
+export const prosignLabels: Record<string, string> = {
+  "+": "AR",
+  "&": "AS",
+  "=": "BT",
+  "(": "KN",
+  [skChar]: "SK",
+};
+export const prosignChars = Object.keys(prosignLabels);
 export const invalidCharText = "Invalid";
 
 interface DictionaryListing {
@@ -57,7 +70,7 @@ export function morseToAlpha(morse: string) {
       const match = Object.keys(alphaToMorseDict).find(
         (key) => alphaToMorseDict[key] === morseChars[l],
       );
-      alpha.push(match ?? "�");
+      alpha.push(match === skChar ? "<SK>" : (match ?? "�"));
     }
   }
 
@@ -150,6 +163,8 @@ export const alphaToMorseDict: DictionaryListing = {
   "+": ".-.-.",
   "-": "-....-",
   "=": "-...-",
+  // SK has no character of its own; this stands in for it (see prosigns)
+  [skChar]: "...-.-",
   "'": ".----.",
   '"': ".-..-.",
 };

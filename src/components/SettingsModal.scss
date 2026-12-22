@@ -254,3 +254,29 @@
   flex-direction: column;
   gap: 12px;
 }
+
+.settings-backup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__title {
+    font-size: 18px;
+  }
+
+  &__hint {
+    font-size: 14px;
+    line-height: 1.4;
+    color: rgba(var(--text-rgb), 0.6);
+  }
+
+  &__error {
+    font-size: 14px;
+    color: var(--status-red);
+  }
+
+  &__buttons {
+    display: flex;
+    gap: 10px;
+  }
+}

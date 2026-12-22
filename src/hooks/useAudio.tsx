@@ -9,6 +9,7 @@ import {
 import { MorseContext, Setting } from "../context/MorseContext";
 import { clamp } from "../utils/utils";
 import { buildSchedule } from "../morse/timing";
+import { alphaToMorse } from "../data/alphaToMorse";
 import {
   flashSchedule,
   setLight,
@@ -44,7 +45,91 @@ export type PlayOptions = {
   unitTime?: number;
   farnsworth?: number;
   frequency?: number;
+  // Like real radio: static, slow fading and another station nearby
+  conditions?: boolean;
 };
+
+// Static, fading and a second station, laid over a message from `startAt`
+// to `endAt`. Returns the sources, so they can be stopped early.
+function addConditions(
+  ctx: AudioContext,
+  voice: Voice,
+  options: {
+    startAt: number;
+    endAt: number;
+    frequency: number;
+    volume: number;
+    unitTime: number;
+  },
+): AudioScheduledSourceNode[] {
+  const { startAt, endAt, frequency, volume, unitTime } = options;
+  const sources: AudioScheduledSourceNode[] = [];
+
+  // Fading (QSB): the signal swells and sinks every few seconds
+  const fade = ctx.createGain();
+  fade.gain.value = 0.7;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.12 + Math.random() * 0.15;
+  const depth = ctx.createGain();
+  depth.gain.value = 0.3;
+  lfo.connect(depth).connect(fade.gain);
+  voice.gain.disconnect();
+  voice.gain.connect(fade).connect(ctx.destination);
+  lfo.start(startAt);
+  lfo.stop(endAt + 0.05);
+  sources.push(lfo);
+
+  // Static (QRN): band-limited noise around the tone
+  const length = ctx.sampleRate * 2;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.frequency.value = frequency;
+  band.Q.value = 0.8;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = volume * 0.35;
+  noise.connect(band).connect(noiseGain).connect(ctx.destination);
+  noise.start(Math.max(startAt - 0.3, ctx.currentTime));
+  noise.stop(endAt + 0.4);
+  sources.push(noise);
+
+  // Another station (QRM), a little off frequency, faster and quieter
+  const other = ctx.createOscillator();
+  other.frequency.value =
+    frequency + (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 220);
+  const otherGain = ctx.createGain();
+  otherGain.gain.value = 0.0001;
+  other.connect(otherGain).connect(ctx.destination);
+  const otherUnit = unitTime * (0.75 + Math.random() * 0.3);
+  const otherSchedule = buildSchedule(
+    alphaToMorse("CQ TEST DE K9QRM K9QRM TEST"),
+    otherUnit,
+  );
+  const level = volume * 0.3;
+  let offset = startAt + Math.random() * 1.5;
+  while (offset < endAt) {
+    for (const tone of otherSchedule.tones) {
+      const on = offset + tone.start / 1000;
+      const off = on + tone.duration / 1000;
+      if (on >= endAt) break;
+      otherGain.gain.setValueAtTime(0.0001, on);
+      otherGain.gain.exponentialRampToValueAtTime(level, on + 0.005);
+      otherGain.gain.setValueAtTime(level, off - 0.005);
+      otherGain.gain.exponentialRampToValueAtTime(0.0001, off);
+    }
+    offset += otherSchedule.duration / 1000 + 1.2;
+  }
+  other.start(startAt);
+  other.stop(endAt + 0.05);
+  sources.push(other);
+
+  return sources;
+}
 
 type Voice = { osc: OscillatorNode; gain: GainNode };
 
@@ -255,6 +340,16 @@ export function useAudio() {
     voice.osc.start(startAt);
     voice.osc.stop(endAt + 0.01);
 
+    const extras = options.conditions
+      ? addConditions(ctx, voice, {
+          startAt,
+          endAt,
+          frequency,
+          volume,
+          unitTime,
+        })
+      : [];
+
     const leadMs = (startAt - ctx.currentTime) * 1000;
     const stopFlash = current.Flash
       ? flashSchedule(schedule, leadMs)
@@ -262,6 +357,11 @@ export function useAudio() {
     if (current.Vibrate) vibrateSchedule(schedule);
 
     const quiet = () => {
+      extras.forEach((source) => {
+        try {
+          source.stop();
+        } catch {}
+      });
       stopFlash?.();
       if (current.Vibrate) vibrate(0);
     };

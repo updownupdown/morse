@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { downloadBackup, readBackup, restoreBackup } from "../utils/backup";
 import { useProgress } from "../context/ProgressContext";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import {
@@ -241,6 +242,7 @@ export const SettingsModal = () => {
         <div className="settings__content">
           <SettingButtons setting={Setting.Hints} />
           <SettingButtons setting={Setting.AutoPlay} />
+          <SettingButtons setting={Setting.DailyGoal} />
 
           <SettingSlider setting={Setting.UnitTime} scale={speedScale} />
           <SettingSlider setting={Setting.Farnsworth} />
@@ -250,8 +252,8 @@ export const SettingsModal = () => {
           <div className="settings__content__wpm">
             <div className="settings__content__wpm__text">
               <span>
-                Letters at{" "}
-                {Math.round(unitToWPM(settings[Setting.UnitTime]))} WPM
+                Letters at {Math.round(unitToWPM(settings[Setting.UnitTime]))}{" "}
+                WPM
               </span>
               <span>
                 Overall{" "}
@@ -284,6 +286,8 @@ export const SettingsModal = () => {
 
           {canVibrate() && <SettingToggle setting={Setting.Vibrate} />}
           <SettingToggle setting={Setting.Flash} />
+
+          <BackupButtons />
 
           <div className="settings__content__buttons">
             <button
@@ -322,6 +326,75 @@ export const SettingsModal = () => {
         </div>
       </div>
     </Modal>
+  );
+};
+
+// Save everything to a file, or bring it back from one
+const BackupButtons = () => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<
+    { name: string; data: Record<string, string> } | undefined
+  >(undefined);
+  const [error, setError] = useState<string | undefined>(undefined);
+
+  async function pick(file: File | undefined) {
+    setError(undefined);
+    setPending(undefined);
+    if (!file) return;
+    const result = readBackup(await file.text());
+    if ("error" in result) setError(result.error);
+    else setPending({ name: file.name, data: result.data });
+  }
+
+  return (
+    <div className="settings-backup">
+      <span className="settings-backup__title">Backup</span>
+      <span className="settings-backup__hint">
+        Progress is kept in this browser only. Save a copy to move it to another
+        device, or to keep it safe.
+      </span>
+      <div className="settings-backup__buttons">
+        <button
+          className="btn btn--flex btn--outlined"
+          onClick={downloadBackup}
+        >
+          <span>Save a backup</span>
+        </button>
+        {/* Two steps, as restoring replaces what's here */}
+        <button
+          className={clsx(
+            "btn btn--flex btn--outlined",
+            pending && "btn--stop",
+          )}
+          onClick={() => {
+            if (pending) {
+              restoreBackup(pending.data);
+              window.location.reload();
+            } else {
+              fileRef.current?.click();
+            }
+          }}
+        >
+          <span>{pending ? "Tap again to restore" : "Restore"}</span>
+        </button>
+      </div>
+      {pending && (
+        <span className="settings-backup__hint">
+          Restore {pending.name}? It replaces your progress and settings here.
+        </span>
+      )}
+      {error && <span className="settings-backup__error">{error}</span>}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
   );
 };
 

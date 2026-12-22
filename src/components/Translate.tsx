@@ -13,9 +13,89 @@ import { DeleteIcon } from "../icons/DeleteIcon";
 import { PasteIcon } from "../icons/PasteIcon";
 import { CopyIcon } from "../icons/CopyIcon";
 import { useAudioContext } from "../context/AudioContext";
+import { MorseContext, Setting } from "../context/MorseContext";
+import { buildSchedule } from "../morse/timing";
+
+// When each character of a message starts sounding, in ms from the start
+// of playback. Each character's first tone is its start.
+export function charStartTimes(
+  morse: string,
+  unitMs: number,
+  farnsworth: number,
+): number[] {
+  const { tones } = buildSchedule(morse, unitMs, farnsworth);
+  const codes = morse.split(/[ /]+/).filter(Boolean);
+  const starts: number[] = [];
+  let tone = 0;
+  codes.forEach((code) => {
+    const elements = code.replace(/[^.-]/g, "").length;
+    starts.push(tones[tone]?.start ?? 0);
+    tone += elements;
+  });
+  return starts;
+}
+
+// Read-only output, with each character (or code) kept whole on a line,
+// and the one playing lit up
+const Output = ({
+  tokens,
+  active,
+  morse,
+}: {
+  // Characters (or codes), with " " (or "/") between words
+  tokens: string[];
+  // Index of the playing character, counting characters only
+  active: number | undefined;
+  morse?: boolean;
+}) => {
+  let index = 0;
+
+  return (
+    <div
+      className={clsx("translate-output", morse && "translate-output--morse")}
+      aria-live="off"
+    >
+      {tokens.map((token, i) => {
+        const isGap = token === " " || token === "/";
+        if (isGap) {
+          return (
+            <span key={i} className="translate-output__gap">
+              {morse ? "/" : " "}
+            </span>
+          );
+        }
+        const charIndex = index++;
+        return (
+          <span
+            key={i}
+            className={clsx(
+              "translate-output__char",
+              charIndex === active && "translate-output__char--active",
+            )}
+          >
+            {token}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
 
 export const Translate = () => {
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
+  const { settings } = useContext(MorseContext);
+
+  // The character playing, lit in the output
+  const [active, setActive] = useState<number | undefined>(undefined);
+  const playTimersRef = useRef<number[]>([]);
+
+  function clearPlayTimers() {
+    playTimersRef.current.forEach((t) => clearTimeout(t));
+    playTimersRef.current = [];
+    setActive(undefined);
+  }
+
+  useEffect(() => clearPlayTimers, []);
 
   const [alpha, setAlpha] = useLocalStorage("convertedAlpha", "");
   const [morse, setMorse] = useLocalStorage("convertedMorse", "");
@@ -33,11 +113,24 @@ export const Translate = () => {
   };
 
   function playPauseMorse() {
+    clearPlayTimers();
     if (isPlaying) {
       stopMorse();
-    } else {
-      playMorse(morse);
+      return;
     }
+
+    const clean = sanitizeMorse(morse).trim();
+    const starts = charStartTimes(
+      clean,
+      settings[Setting.UnitTime],
+      settings[Setting.Farnsworth],
+    );
+    // Playback starts a moment after it's asked for (see useAudio)
+    const lead = 30;
+    playTimersRef.current = starts.map((start, i) =>
+      window.setTimeout(() => setActive(i), lead + start),
+    );
+    playMorse(clean).then(() => clearPlayTimers());
   }
 
   const [showCopiedTextToast, setShowCopiedTextToast] = useState(false);
@@ -159,27 +252,30 @@ export const Translate = () => {
             )}
           </div>
 
-          <textarea
-            name="alpha"
-            className="translate-alpha"
-            placeholder={!isAlphaInput ? "" : "Enter text"}
-            value={alpha}
-            onChange={(e) => {
-              const pointer = e.target.selectionStart;
-              const element = e.target;
+          {!isAlphaInput ? (
+            <Output tokens={[...alpha]} active={active} />
+          ) : (
+            <textarea
+              name="alpha"
+              className="translate-alpha"
+              placeholder={!isAlphaInput ? "" : "Enter text"}
+              value={alpha}
+              onChange={(e) => {
+                const pointer = e.target.selectionStart;
+                const element = e.target;
 
-              setAlpha(e.target.value);
+                setAlpha(e.target.value);
 
-              window.requestAnimationFrame(() => {
-                element.selectionStart = pointer;
-                element.selectionEnd = pointer;
-              });
-            }}
-            onPaste={(e) => {
-              setAlpha((prev) => prev + e.clipboardData.getData("Text"));
-            }}
-            disabled={!isAlphaInput}
-          />
+                window.requestAnimationFrame(() => {
+                  element.selectionStart = pointer;
+                  element.selectionEnd = pointer;
+                });
+              }}
+              onPaste={(e) => {
+                setAlpha((prev) => prev + e.clipboardData.getData("Text"));
+              }}
+            />
+          )}
         </div>
 
         {/* Morse */}
@@ -194,7 +290,7 @@ export const Translate = () => {
               disabled={!morse.length}
             >
               {isPlaying ? <StopLineIcon /> : <SpeakerLineIcon />}
-              <span>Play</span>
+              <span>{isPlaying ? "Stop" : "Play"}</span>
             </button>
 
             {isAlphaInput && (
@@ -228,30 +324,40 @@ export const Translate = () => {
             )}
           </div>
 
-          <textarea
-            name="morse"
-            className="translate-morse"
-            value={morse}
-            placeholder={isAlphaInput ? "" : 'Use ".", "-", spaces, or slashes'}
-            onKeyDown={(e) => {
-              if (e.key.length === 1 && !isAllowedMorseRegex.test(e.key)) {
-                e.preventDefault();
-                e.stopPropagation();
+          {isAlphaInput ? (
+            <Output
+              tokens={morse.split(" ").filter(Boolean)}
+              active={active}
+              morse
+            />
+          ) : (
+            <textarea
+              name="morse"
+              className="translate-morse"
+              value={morse}
+              placeholder={
+                isAlphaInput ? "" : 'Use ".", "-", spaces, or slashes'
               }
-            }}
-            onChange={(e) => {
-              setMorse(e.target.value);
-            }}
-            onBlur={() => {
-              setMorse(sanitizeMorse(morse));
-            }}
-            onPaste={(e) => {
-              setMorse(
-                (prev) => prev + sanitizeMorse(e.clipboardData.getData("Text")),
-              );
-            }}
-            disabled={isAlphaInput}
-          />
+              onKeyDown={(e) => {
+                if (e.key.length === 1 && !isAllowedMorseRegex.test(e.key)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              onChange={(e) => {
+                setMorse(e.target.value);
+              }}
+              onBlur={() => {
+                setMorse(sanitizeMorse(morse));
+              }}
+              onPaste={(e) => {
+                setMorse(
+                  (prev) =>
+                    prev + sanitizeMorse(e.clipboardData.getData("Text")),
+                );
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
