@@ -79,8 +79,10 @@
     fill: var(--accent-btn);
   }
 
-  &:hover {
-    @include raised-surface-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include raised-surface-hover;
+    }
   }
 }
 
@@ -161,17 +163,19 @@
     }
   }
 
-  &:hover {
-    @include raised-surface-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include raised-surface-hover;
 
-    .home-tile__icon svg {
-      fill: var(--accent-input-hover);
-    }
-    > svg {
-      color: var(--accent-input-hover);
-    }
-    .home-tile__text span:first-child {
-      color: var(--accent-input-hover);
+      .home-tile__icon svg {
+        fill: var(--accent-input-hover);
+      }
+      > svg {
+        color: var(--accent-input-hover);
+      }
+      .home-tile__text span:first-child {
+        color: var(--accent-input-hover);
+      }
     }
   }
 

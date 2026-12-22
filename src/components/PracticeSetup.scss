@@ -68,8 +68,10 @@
     color: inherit;
   }
 
-  &:hover {
-    color: rgba(var(--text-rgb), 0.85);
+  @media (hover: hover) {
+    &:hover {
+      color: rgba(var(--text-rgb), 0.85);
+    }
   }
 
   &--selected {
@@ -205,15 +207,19 @@
     }
   }
 
-  &:hover {
-    @include panel-hover;
+  @media (hover: hover) {
+    &:hover {
+      @include panel-hover;
+    }
   }
 
   &--selected {
     @include panel-selected;
 
-    &:hover {
-      @include panel-selected;
+    @media (hover: hover) {
+      &:hover {
+        @include panel-selected;
+      }
     }
 
     .choice-card__glyph {
@@ -292,8 +298,10 @@
     color: rgba(var(--text-rgb), 0.6);
     white-space: nowrap;
 
-    &:hover {
-      color: rgba(var(--text-rgb), 0.9);
+    @media (hover: hover) {
+      &:hover {
+        color: rgba(var(--text-rgb), 0.9);
+      }
     }
 
     &--selected {
@@ -345,8 +353,10 @@
     margin-left: 0;
   }
 
-  &:hover {
-    color: rgba(var(--text-rgb), 0.95);
+  @media (hover: hover) {
+    &:hover {
+      color: rgba(var(--text-rgb), 0.95);
+    }
   }
 
   &--open svg {

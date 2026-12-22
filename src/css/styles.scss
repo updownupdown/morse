@@ -175,13 +175,22 @@ button {
     }
 
     &:not(:disabled) {
-      &:hover,
       &:active {
         span {
           color: rgba(var(--text-rgb), 0.95);
         }
         svg {
           fill: rgba(var(--text-rgb), 0.95);
+        }
+      }
+      @media (hover: hover) {
+        &:hover {
+          span {
+            color: rgba(var(--text-rgb), 0.95);
+          }
+          svg {
+            fill: rgba(var(--text-rgb), 0.95);
+          }
         }
       }
     }
@@ -218,7 +227,6 @@ button {
       }
 
       &:not(:disabled) {
-        &:hover,
         &:active {
           background: linear-gradient(
             180deg,
@@ -231,6 +239,22 @@ button {
           }
           svg {
             fill: var(--accent-btn-light);
+          }
+        }
+        @media (hover: hover) {
+          &:hover {
+            background: linear-gradient(
+              180deg,
+              rgba(var(--text-rgb), 0.11),
+              rgba(var(--text-rgb), 0.05)
+            );
+
+            span {
+              color: var(--accent-btn-light);
+            }
+            svg {
+              fill: var(--accent-btn-light);
+            }
           }
         }
 
@@ -246,9 +270,13 @@ button {
       background: rgba(var(--text-rgb), 0.12);
 
       &:not(:disabled) {
-        &:hover,
         &:active {
           background: rgba(var(--text-rgb), 0.2);
+        }
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--text-rgb), 0.2);
+          }
         }
       }
     }
@@ -278,8 +306,7 @@ button {
       }
 
       &:not(:disabled) {
-        &:active,
-        &:hover {
+        &:active {
           background: rgba(var(--text-rgb), 0.1);
 
           span {
@@ -287,6 +314,18 @@ button {
           }
           svg {
             fill: var(--accent-btn-light);
+          }
+        }
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--text-rgb), 0.1);
+
+            span {
+              color: var(--accent-btn-light);
+            }
+            svg {
+              fill: var(--accent-btn-light);
+            }
           }
         }
       }
@@ -330,14 +369,16 @@ button {
       }
 
       &:not(:disabled) {
-        &:hover {
-          filter: brightness(1.06);
+        @media (hover: hover) {
+          &:hover {
+            filter: brightness(1.06);
 
-          span {
-            color: rgba(var(--black-rgb), 0.85);
-          }
-          svg {
-            fill: rgba(var(--black-rgb), 0.85);
+            span {
+              color: rgba(var(--black-rgb), 0.85);
+            }
+            svg {
+              fill: rgba(var(--black-rgb), 0.85);
+            }
           }
         }
 
@@ -353,7 +394,6 @@ button {
     &--stop {
       &:not(:disabled) {
         &,
-        &:hover,
         &:active {
           background: rgba(var(--status-red-rgb), 0.1);
           box-shadow: inset 0 0 0 1px rgba(var(--status-red-rgb), 0.45);
@@ -365,8 +405,23 @@ button {
             fill: var(--status-red);
           }
         }
-        &:hover {
-          background: rgba(var(--status-red-rgb), 0.18);
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--status-red-rgb), 0.1);
+            box-shadow: inset 0 0 0 1px rgba(var(--status-red-rgb), 0.45);
+
+            span {
+              color: var(--status-red);
+            }
+            svg {
+              fill: var(--status-red);
+            }
+          }
+        }
+        @media (hover: hover) {
+          &:hover {
+            background: rgba(var(--status-red-rgb), 0.18);
+          }
         }
       }
     }
@@ -410,8 +465,10 @@ button {
 
       color: var(--accent-input-light);
     }
-    &--not-selected:hover {
-      color: var(--accent-input-light);
+    @media (hover: hover) {
+      &--not-selected:hover {
+        color: var(--accent-input-light);
+      }
     }
   }
 
@@ -441,9 +498,11 @@ button {
           color: var(--accent-input-light);
         }
       }
-      &--not-selected:hover {
-        span {
-          color: var(--accent-input-light);
+      @media (hover: hover) {
+        &--not-selected:hover {
+          span {
+            color: var(--accent-input-light);
+          }
         }
       }
     }

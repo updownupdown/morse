@@ -12,6 +12,18 @@ const play = (state: QuizState, guesses: string, at = 1000) =>
   guesses.split("").reduce((s, g) => applyGuess(s, g, at), state);
 
 describe("quiz state", () => {
+  it("times each character from when it came up", () => {
+    let state = startQuiz(["ab"], 0);
+    state = applyGuess(state, "X", 500);
+    state = applyGuess(state, "A", 1200);
+    expect(state.last?.ms).toBe(1200);
+    expect(state.last?.firstTry).toBe(false);
+
+    state = applyGuess(state, "B", 2000);
+    expect(state.last?.ms).toBe(800);
+    expect(state.last?.firstTry).toBe(true);
+  });
+
   it("walks through letters and words to the end", () => {
     let state = startQuiz(["it", "so"], 0);
     expect(currentChar(state)).toBe("I");

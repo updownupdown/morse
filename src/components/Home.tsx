@@ -5,8 +5,7 @@ import { modeToHash } from "../hooks/useHashRoute";
 import { ArrowRightIcon } from "../icons/ArrowRightIcon";
 import { ChevronRightIcon } from "../icons/LineIcons";
 import { useProgress } from "../context/ProgressContext";
-import { knownCount, streak } from "../progress/progress";
-import { letters } from "../data/chars";
+import { knownCount, kochOrder, streak } from "../progress/progress";
 
 export type HomeLink = {
   mode: Modes;
@@ -18,8 +17,8 @@ const sections: { title: string; links: HomeLink[] }[] = [
   {
     title: "Practice",
     links: [
-      { mode: Modes.Send, title: "Send", desc: "Key words and letters" },
       { mode: Modes.Receive, title: "Receive", desc: "Copy Morse by ear" },
+      { mode: Modes.Send, title: "Send", desc: "Key words and letters" },
       { mode: Modes.OnAir, title: "On Air", desc: "Hold a conversation" },
     ],
   },
@@ -58,7 +57,7 @@ export const Home = () => {
   const { setSelectedMode, lastPracticeMode, hasPracticed } =
     useContext(MorseContext);
   const { progress } = useProgress();
-  const known = knownCount(progress, letters);
+  const known = knownCount(progress, kochOrder);
   const days = streak(progress.days);
 
   return (
@@ -79,10 +78,10 @@ export const Home = () => {
             {hasPracticed ? `Continue: ${lastPracticeMode}` : "Auto practice"}
           </span>
           <span className="home-continue__meter">
-            <div style={{ width: `${(known / letters.length) * 100}%` }} />
+            <div style={{ width: `${(known / kochOrder.length) * 100}%` }} />
           </span>
           <span>
-            {known} of {letters.length} letters known
+            {known} of {kochOrder.length} characters known
           </span>
         </span>
         <ArrowRightIcon />

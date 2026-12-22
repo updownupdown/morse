@@ -14,6 +14,7 @@ import { useIambicKeys } from "../hooks/useIambicKeys";
 import { KeyInputProps } from "../hooks/useCharQueue";
 import { SettingButtons } from "./SettingsModal";
 import clsx from "clsx";
+import { ChevronDownIcon, KeyIcon } from "../icons/LineIcons";
 
 interface Props extends KeyInputProps {
   hint?: string;
@@ -77,12 +78,14 @@ export const MorseKeys = ({ hint, ...keyInput }: Props) => {
 
         <button
           className="morse-keys__top__change"
+          aria-label={`Key: ${KeyTypesNames[settings[Setting.KeyType]]}. Change`}
           onClick={() => {
             setSelectKeyType(true);
           }}
         >
+          <KeyIcon />
           <span>{KeyTypesNames[settings[Setting.KeyType]]}</span>
-          <span>[Change]</span>
+          <ChevronDownIcon />
         </button>
       </div>
 

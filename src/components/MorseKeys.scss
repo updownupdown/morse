@@ -1,3 +1,5 @@
+@use "../css/mixins.scss" as *;
+
 .morse-keys {
   $bar-height: 14px;
 
@@ -18,33 +20,41 @@
     padding: 0 0 0 32px;
     height: 50px;
 
+    // A small chip naming the key, which opens the key picker
     &__change {
-      display: flex;
-      align-items: flex-end;
-      flex-direction: column;
+      @include panel;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      gap: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 16px;
+      transition: 0.2s ease all;
 
-      span {
-        padding: 0 6px;
+      font-size: 13px;
+      font-weight: 450;
+      color: rgba(var(--text-rgb), 0.7);
 
-        font-size: 13px;
-        padding-left: 7px;
-        font-weight: 450;
-
-        &:first-child {
-          color: rgba(var(--text-rgb), 0.3);
-        }
-        &:last-child {
-          padding-top: 2%;
-          padding-bottom: 2px;
-          color: rgba(var(--text-rgb), 0.7);
-        }
+      svg {
+        width: 15px;
+        height: 15px;
+        opacity: 0.8;
+      }
+      svg:last-child {
+        width: 12px;
+        height: 12px;
       }
 
       &:not(:disabled) {
-        &:hover,
         &:active {
-          span:last-child {
-            color: rgba(var(--text-rgb), 0.7);
+          @include panel-hover;
+          color: rgba(var(--text-rgb), 0.95);
+        }
+        @media (hover: hover) {
+          &:hover {
+            @include panel-hover;
+            color: rgba(var(--text-rgb), 0.95);
           }
         }
       }

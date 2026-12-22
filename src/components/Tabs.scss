@@ -23,8 +23,10 @@
     color: rgba(var(--text-rgb), 0.6);
     white-space: nowrap;
 
-    &:hover {
-      color: var(--accent-input-light);
+    @media (hover: hover) {
+      &:hover {
+        color: var(--accent-input-light);
+      }
     }
 
     &--selected {

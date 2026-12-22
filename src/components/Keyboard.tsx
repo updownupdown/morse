@@ -18,6 +18,10 @@ interface KeyboardProps {
   keyStates?: Record<string, string>;
   showMorse?: boolean;
   disabled?: boolean;
+  // The key to light up as a hint (in Receive), and an id for the question
+  // it answers, so the hint starts over even when a character repeats
+  hint?: string;
+  hintId?: string | number;
 }
 
 const letterRows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
@@ -52,6 +56,8 @@ export const Keyboard = ({
   keyStates,
   showMorse = true,
   disabled,
+  hint,
+  hintId,
 }: KeyboardProps) => {
   // More than 28 custom characters: fall back to rows of ten
   const custom =
@@ -78,10 +84,11 @@ export const Keyboard = ({
           <div className="keyboard__row" key={i}>
             {row.map((letter) => (
               <button
-                key={letter}
+                key={letter === hint ? `${letter}-${hintId}` : letter}
                 className={clsx(
                   "key",
                   keyStates?.[letter] && `key--${keyStates[letter]}`,
+                  letter === hint && "key--hint",
                 )}
                 disabled={disabled}
                 onClick={() => {

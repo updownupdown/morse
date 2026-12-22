@@ -20,11 +20,13 @@
       fill: rgba(var(--text-rgb), 0.55);
     }
 
-    &:hover {
-      color: var(--accent-btn-hover);
+    @media (hover: hover) {
+      &:hover {
+        color: var(--accent-btn-hover);
 
-      svg {
-        fill: var(--accent-btn-hover);
+        svg {
+          fill: var(--accent-btn-hover);
+        }
       }
     }
 

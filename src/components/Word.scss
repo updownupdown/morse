@@ -60,8 +60,10 @@
         color: rgba(var(--text-rgb), 1);
       }
 
-      &:not(:disabled):hover {
-        background: rgba(var(--text-rgb), 0.1);
+      @media (hover: hover) {
+        &:not(:disabled):hover {
+          background: rgba(var(--text-rgb), 0.1);
+        }
       }
 
       &:after {
@@ -114,66 +116,24 @@
   @include size("lg", 8px, 10px, 80px, 100px, 50px);
 
   // ========== Receive ========== //
-  // Receive + On
-  .app--hints-on.app--mode-receive & {
-    .letter {
-      // &--none,
-      &--empty {
-        span {
-          opacity: 0;
-        }
-      }
-      &--current {
-        span {
-          opacity: 0;
-
-          animation: 0.3s fade-in linear forwards;
-        }
-      }
-      &--incorrect {
-        span {
-          opacity: 1;
-          animation: unset;
-        }
-      }
+  // The letter being asked stays hidden, so it's copied by ear; the hint
+  // lights its key instead (see Keyboard). A wrong guess shows the answer,
+  // unless hints are off.
+  .app--mode-receive & {
+    .letter--empty span,
+    .letter--current span {
+      opacity: 0;
+    }
+    .letter--incorrect span {
+      opacity: 1;
+      animation: 0.3s fade-in linear forwards;
     }
   }
 
-  // Receive + Delayed
-  .app--hints-delayed.app--mode-receive & {
-    .letter {
-      &--empty {
-        span {
-          opacity: 0;
-        }
-      }
-      &--current {
-        span {
-          opacity: 0;
-
-          animation: 4s fade-in linear forwards;
-          animation-delay: 5s;
-        }
-      }
-      &--incorrect {
-        span {
-          opacity: 1;
-          animation: unset;
-        }
-      }
-    }
-  }
-
-  // Receive + Off
   .app--hints-off.app--mode-receive & {
-    .letter {
-      &--empty,
-      &--current,
-      &--incorrect {
-        span {
-          opacity: 0;
-        }
-      }
+    .letter--incorrect span {
+      opacity: 0;
+      animation: none;
     }
   }
 

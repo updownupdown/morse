@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { conversations, matchReply, phrases } from "./conversations";
+import { conversations, matchReply } from "./conversations";
+import { radioLine, sentences } from "./sentences";
 import { alphaToMorseDict } from "./alphaToMorse";
 
 const sendable = (text: string) =>
@@ -47,8 +48,15 @@ describe("conversations", () => {
     });
   });
 
-  it("has phrases that can all be sent", () => {
-    phrases.forEach((phrase) => expect(sendable(phrase), phrase).toBe(true));
+  it("has sentences that can all be sent", () => {
+    sentences.forEach((line) => expect(sendable(line), line).toBe(true));
+  });
+
+  it("makes on-air lines that can all be sent", () => {
+    for (let i = 0; i < 200; i++) {
+      const line = radioLine();
+      expect(sendable(line), line).toBe(true);
+    }
   });
 });
 
