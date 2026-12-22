@@ -9,9 +9,11 @@ interface Props {
   word: string | undefined;
   guess?: string | undefined;
   letterIndex?: number | undefined;
+  // Shown in place of a character, e.g. "AR" for a prosign
+  labels?: Record<string, string>;
 }
 
-export const Word = ({ word, guess, letterIndex }: Props) => {
+export const Word = ({ word, guess, letterIndex, labels }: Props) => {
   const { playMorse, isPlaying } = useAudioContext();
 
   let letterSize = "sm";
@@ -56,6 +58,7 @@ export const Word = ({ word, guess, letterIndex }: Props) => {
               className={clsx(
                 "letter",
                 `letter--${statusClass}`,
+                labels?.[letter] && "letter--prosign",
                 i === letterIndex && "letter--current",
               )}
               onClick={() => {
@@ -65,7 +68,7 @@ export const Word = ({ word, guess, letterIndex }: Props) => {
               }}
               disabled={isPlaying !== undefined}
             >
-              <span>{word[i]}</span>
+              <span>{labels?.[letter] ?? letter}</span>
             </button>
           );
         })}

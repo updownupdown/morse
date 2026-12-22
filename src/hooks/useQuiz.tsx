@@ -1,7 +1,15 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { defaultStats, getWordSet, Sources } from "../data/DataSources";
+import { getWordSet, Sources, Stats } from "../data/DataSources";
 import { useProgress } from "../context/ProgressContext";
-import { charMastery, readyToUnlock, Skill } from "../progress/progress";
+import {
+  charMastery,
+  readyToUnlock,
+  recentMinimum,
+  recordAttempt,
+  rollingAccuracy,
+  Skill,
+  slowResponseMs,
+} from "../progress/progress";
 import {
   AutoPlay,
   Hints,
@@ -24,6 +32,25 @@ import { useAudioContext } from "../context/AudioContext";
 
 export type Phase = "standby" | "prepare" | "guess" | "stats" | "practice";
 
+// New characters per session, at most: each needs time to settle
+export const maxUnlocksPerSession = 2;
+// Practice time after which a break is suggested
+export const breakAfterMs = 10 * 60 * 1000;
+// A pause longer than this between answers isn't counted as practice
+const idleMs = 20000;
+
+type Trouble = { miss: number; slow: number };
+
+// The characters that gave trouble this session, the worst first
+export function troubleChars(trouble: Record<string, Trouble>) {
+  return Object.entries(trouble)
+    .filter(([, t]) => t.miss + t.slow > 0)
+    .sort(
+      ([, a], [, b]) => b.miss * 2 + b.slow - (a.miss * 2 + a.slow),
+    )
+    .map(([char]) => char);
+}
+
 export const useQuiz = () => {
   const {
     settings,
@@ -37,7 +64,7 @@ export const useQuiz = () => {
     setAutoHints,
   } = useContext(MorseContext);
   const { playMorse, stopMorse, audioInitialized } = useAudioContext();
-  const { progress, record, completeLesson } = useProgress();
+  const { progress, record, completeLesson, addTime } = useProgress();
   const skill: Skill = selectedMode === Modes.Receive ? "receive" : "send";
 
   // The character Auto practice unlocked during this session, if any
@@ -49,8 +76,46 @@ export const useQuiz = () => {
   const [quiz, setQuizState] = useState<QuizState | undefined>(undefined);
   const quizRef = useRef(quiz);
 
-  // The stats when the current batch began, to judge each batch alone
-  const batchStartRef = useRef(defaultStats);
+  // This session so far: each answer right or wrong (for rolling
+  // accuracy), the characters that gave trouble, response times, how many
+  // characters were unlocked, and practice time since the last break
+  const resultsRef = useRef<boolean[]>([]);
+  const troubleRef = useRef<Record<string, Trouble>>({});
+  const responseRef = useRef({ total: 0, count: 0 });
+  const unlocksRef = useRef(0);
+  const [unlockCount, setUnlockCount] = useState(0);
+  const sinceBreakRef = useRef(0);
+  const lastAnswerAtRef = useRef(0);
+
+  // A break is suggested after a while; answers wait until it's over
+  const [resting, setResting] = useState(false);
+  const restingRef = useRef(resting);
+  restingRef.current = resting;
+
+  function resetSession(now: number) {
+    resultsRef.current = [];
+    troubleRef.current = {};
+    responseRef.current = { total: 0, count: 0 };
+    unlocksRef.current = 0;
+    setUnlockCount(0);
+    sinceBreakRef.current = 0;
+    lastAnswerAtRef.current = now;
+    setResting(false);
+  }
+
+  // The quiz's own stats, with this session's extras
+  function withExtras(base: Stats): Stats {
+    const { total, count } = responseRef.current;
+    return {
+      ...base,
+      recentAccuracy:
+        resultsRef.current.length > 0
+          ? rollingAccuracy(resultsRef.current)
+          : undefined,
+      avgResponseMs: count > 0 ? total / count : undefined,
+      trouble: troubleChars(troubleRef.current),
+    };
+  }
 
   const setQuiz = (next: QuizState | undefined) => {
     quizRef.current = next;
@@ -121,38 +186,77 @@ export const useQuiz = () => {
   const submitGuess = useCallback((guess: string) => {
     const previous = quizRef.current;
     const { skill, quizSource, phase } = latestRef.current;
-    if (!previous || phase !== "guess") return;
+    if (!previous || phase !== "guess" || restingRef.current) return;
 
-    const next = applyGuess(previous, guess, Date.now());
+    const now = Date.now();
+    const next = applyGuess(previous, guess, now);
     if (next === previous || !next.last) return;
 
-    setQuiz(next);
-    setStats(next.stats);
+    // Practice time, leaving out long pauses
+    const sinceLast = now - lastAnswerAtRef.current;
+    lastAnswerAtRef.current = now;
+    if (sinceLast > 0 && sinceLast < idleMs) {
+      addTime(sinceLast);
+      sinceBreakRef.current += sinceLast;
+    }
 
-    if (!next.last.correct) return;
+    resultsRef.current = [...resultsRef.current, next.last.correct].slice(-200);
+    const char = next.last.char;
+    const trouble = (troubleRef.current[char] ??= { miss: 0, slow: 0 });
+
+    setQuiz(next);
+
+    if (!next.last.correct) {
+      // Counted once per character asked, however many tries it takes
+      if (!previous.missed) trouble.miss += 1;
+      setStats(withExtras(next.stats));
+      return;
+    }
 
     // Each character is logged once: right first time, or not
     const responseMs =
       next.last.ms === undefined
         ? undefined
-        : Math.max(next.last.ms - soundMs(previous, next.last.char), 0);
-    record(skill, next.last.char, next.last.firstTry, responseMs);
+        : Math.max(next.last.ms - soundMs(previous, char), 0);
+    record(skill, char, next.last.firstTry, responseMs);
+
+    if (next.last.firstTry && responseMs !== undefined && responseMs < idleMs) {
+      responseRef.current.total += responseMs;
+      responseRef.current.count += 1;
+      if (responseMs > slowResponseMs) trouble.slow += 1;
+    }
 
     if (next.done) {
-      const { progress, completeLesson } = latestRef.current;
-      let { progress: latestProgress } = latestRef.current;
+      const { completeLesson } = latestRef.current;
+      // This answer is in, though the stored progress hasn't caught up yet
+      const progress = recordAttempt(
+        latestRef.current.progress,
+        skill,
+        char,
+        next.last.firstTry,
+        new Date(),
+        responseMs,
+      );
+      let latestProgress = progress;
 
-      // Auto: a new character, if the batch went well and the newest is known
-      if (quizSource === Sources.Auto) {
-        const batch = batchStartRef.current;
-        const correct = next.stats.correct - batch.correct;
-        const incorrect = next.stats.incorrect - batch.incorrect;
-        const batchAccuracy = (correct / Math.max(correct + incorrect, 1)) * 100;
+      // Auto: a new character once the newest is solid and the last 50
+      // answers are accurate; at most two a session
+      const recent = resultsRef.current;
+      if (
+        quizSource === Sources.Auto &&
+        recent.length >= recentMinimum &&
+        unlocksRef.current < maxUnlocksPerSession
+      ) {
+        const recentAccuracy = rollingAccuracy(recent);
 
-        if (readyToUnlock(progress, skill, batchAccuracy)) {
-          const char = completeLesson(skill, batchAccuracy);
-          if (char) {
-            setUnlocked(char);
+        if (readyToUnlock(progress, skill, recentAccuracy)) {
+          const unlockedChar = completeLesson(skill, recentAccuracy);
+          if (unlockedChar) {
+            unlocksRef.current += 1;
+            setUnlockCount(unlocksRef.current);
+            // Judge the next one on answers that include it
+            resultsRef.current = [];
+            setUnlocked(unlockedChar);
             latestProgress = {
               ...progress,
               lesson: { ...progress.lesson, [skill]: progress.lesson[skill] + 1 },
@@ -166,11 +270,17 @@ export const useQuiz = () => {
         next,
         getWordSet(quizSource ?? Sources.Words, skill, latestProgress),
       );
-      batchStartRef.current = continued.stats;
       setQuiz(continued);
-      setStats(continued.stats);
+      setStats(withExtras(continued.stats));
+
+      // A natural break, between batches
+      if (sinceBreakRef.current >= breakAfterMs) {
+        setResting(true);
+        return;
+      }
       autoPlay(continued, next);
     } else {
+      setStats(withExtras(next.stats));
       autoPlay(next, previous);
     }
   }, []);
@@ -191,12 +301,13 @@ export const useQuiz = () => {
     const newWordSet = getWordSet(quizSource, skill, progress);
     if (newWordSet.length === 0) return;
 
-    const state = startQuiz(newWordSet, Date.now());
+    const now = Date.now();
+    const state = startQuiz(newWordSet, now);
 
     setUnlocked(undefined);
-    batchStartRef.current = state.stats;
+    resetSession(now);
     setQuiz(state);
-    setStats(state.stats);
+    setStats(withExtras(state.stats));
     setPhase("guess");
     autoPlay(state);
   }, [phase, audioInitialized]);
@@ -222,8 +333,21 @@ export const useQuiz = () => {
   // The last guess, while it stands as a wrong answer
   const guess = quiz?.last && !quiz.last.correct ? quiz.last.guess : undefined;
 
+  // After a break: carry on where it stopped
+  function resume() {
+    const state = quizRef.current;
+    sinceBreakRef.current = 0;
+    lastAnswerAtRef.current = Date.now();
+    if (state) setQuiz({ ...state, askedAt: Date.now() });
+    setResting(false);
+    if (state) autoPlay(state);
+  }
+
   return {
     unlocked,
+    unlockLimitReached: unlockCount >= maxUnlocksPerSession,
+    resting,
+    resume,
     setPhase,
     stats,
     guess,

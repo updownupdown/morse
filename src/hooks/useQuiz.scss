@@ -177,3 +177,11 @@
     }
   }
 }
+
+// Straight key timing, while sending
+.quiz__timing {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: rgba(var(--text-rgb), 0.65);
+}

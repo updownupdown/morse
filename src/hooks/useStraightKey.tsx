@@ -7,6 +7,8 @@ import {
 } from "../context/MorseContext";
 import { maxCodeLength } from "../data/alphaToMorse";
 import { PressClassifier } from "../morse/decoder";
+import { sendTiming } from "../morse/sendTiming";
+import { unitLengths } from "../data/alphaToMorse";
 import { KeyInputProps, useCharQueue } from "./useCharQueue";
 import { inProgressChar, MorseChar } from "../components/MorseChar";
 import { useAudioContext } from "../context/AudioContext";
@@ -38,9 +40,20 @@ export const useStraightKey = (props: KeyInputProps) => {
     }
   }, [pressStart]);
 
+  // When the key last came up, to time the gaps inside a character
+  const releasedAtRef = useRef<number | null>(null);
+
   // Presses
   function onPressDown() {
     if (isPressed || queue.length === maxCodeLength) return;
+
+    const releasedAt = releasedAtRef.current;
+    if (releasedAt !== null) {
+      const gap = performance.now() - releasedAt;
+      const charBreak = settings[Setting.UnitTime] * unitLengths.autoCharBreak;
+      // Only gaps inside a character count; longer ones end it
+      if (gap < charBreak) sendTiming.add({ kind: "gap", ms: gap });
+    }
 
     setIsPressed(true);
     setPressStart(performance.now());
@@ -52,7 +65,10 @@ export const useStraightKey = (props: KeyInputProps) => {
       const duration = performance.now() - pressStartRef.current;
       // Cleared at once: pointer-up and lost-capture can both fire
       pressStartRef.current = null;
-      pushSymbol(classifierRef.current.classify(duration));
+      const symbol = classifierRef.current.classify(duration);
+      pushSymbol(symbol);
+      sendTiming.add({ kind: symbol === "." ? "dit" : "dah", ms: duration });
+      releasedAtRef.current = performance.now();
     }
 
     setPressStart(null);

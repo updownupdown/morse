@@ -16,6 +16,7 @@ import {
   conversations,
   matchReply,
   Reply,
+  StationInfo,
 } from "../data/conversations";
 import { defaultStats, Stats } from "../data/DataSources";
 import {
@@ -35,7 +36,12 @@ import {
   ReceiveLineIcon,
   ReplayIcon,
 } from "../icons/LineIcons";
-import { ChoiceCards, Segmented, SetupHeading } from "./PracticeSetup";
+import {
+  ChoiceCards,
+  OptionRow,
+  Segmented,
+  SetupHeading,
+} from "./PracticeSetup";
 import { SessionResults } from "./SessionResults";
 import { StreamChoice, StreamCopy } from "./StreamCopy";
 
@@ -118,7 +124,7 @@ export const OnAir = () => {
   const { settings, phase, setPhase, setStats, setSessionLabel, setAutoHints } =
     useContext(MorseContext);
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
-  const { progress, record } = useProgress();
+  const { progress, record, addTime } = useProgress();
 
   // ========== Setup =========== //
   const [storedKind, setKind] = useLocalStorage<Kinds>(
@@ -145,6 +151,12 @@ export const OnAir = () => {
   )
     ? (Number(streamChoice) as StreamLevel)
     : "auto";
+  // Static, fading and another station, at the hardest levels
+  const [radio, setRadio] = useLocalStorage("radioConditions", false);
+  const radioOffered =
+    kind === Kinds.Chat
+      ? chatLevel === ChatLevels.Hard
+      : streamChoiceValue === "auto" || streamChoiceValue === 4;
   const [scriptId, setScriptId] = useLocalStorage(
     "onAirScript",
     conversations[0].id,
@@ -283,7 +295,9 @@ export const OnAir = () => {
       }
     }
 
-    await playMorse(alphaToMorse(text));
+    await playMorse(alphaToMorse(text), {
+      conditions: radio && chatLevel === ChatLevels.Hard,
+    });
 
     if (session === sessionRef.current && reveal !== "hidden") {
       updateBubble(id, (b) => ({ ...b, shown: text.length }));
@@ -324,9 +338,19 @@ export const OnAir = () => {
     setTurn({ type: "target", reply });
   }
 
+  // Practice time: the gaps between keyed characters, leaving out pauses
+  const lastKeyAtRef = useRef(0);
+  function logKeyTime() {
+    const now = performance.now();
+    const since = now - lastKeyAtRef.current;
+    lastKeyAtRef.current = now;
+    if (since > 0 && since < 20000) addTime(since);
+  }
+
   function onTargetChar(char: string) {
     const current = turnRef.current;
     if (current.type !== "target") return;
+    logKeyTime();
 
     const bubble = bubblesRef.current[bubblesRef.current.length - 1];
     if (!bubble?.marks) return;
@@ -383,6 +407,7 @@ export const OnAir = () => {
   // ---------- Your turn: free reply ---------- //
   function onFreeChar(char: string) {
     if (turnRef.current.type !== "free") return;
+    logKeyTime();
     if (turnStartRef.current === null) turnStartRef.current = performance.now();
 
     const bubble = bubblesRef.current[bubblesRef.current.length - 1];
@@ -570,6 +595,9 @@ export const OnAir = () => {
                   onSelect={setChatLevel}
                   hint={chatLevelHints[chatLevel]}
                 />
+                {radioOffered && (
+                  <RadioToggle radio={radio} setRadio={setRadio} />
+                )}
 
                 <SetupHeading>Conversation</SetupHeading>
                 <ChoiceCards
@@ -606,6 +634,9 @@ export const OnAir = () => {
                       : streamLevels[streamChoiceValue].desc
                   }
                 />
+                {radioOffered && (
+                  <RadioToggle radio={radio} setRadio={setRadio} />
+                )}
                 <p className="on-air__keys-hint">
                   On a keyboard: Space plays the word again, Enter the whole
                   line, and Backspace undoes a letter.
@@ -628,7 +659,7 @@ export const OnAir = () => {
   if (kind === Kinds.StreamCopy) {
     return (
       <div className="quiz on-air">
-        <StreamCopy choice={streamChoiceValue} />
+        <StreamCopy choice={streamChoiceValue} conditions={radio} />
       </div>
     );
   }
@@ -637,6 +668,14 @@ export const OnAir = () => {
   return (
     <div className="quiz on-air">
       <div className="quiz__content">
+        <StationCard
+          title={script.title}
+          station={script.station}
+          heard={bubbles
+            .filter((b) => b.who === "station" && (b.shown ?? 0) >= b.text.length)
+            .map((b) => b.text)
+            .join(" ")}
+        />
         <div className="on-air__chat" ref={scrollRef}>
           <div className="on-air__chat__lines" aria-live="polite">
             {bubbles.map((bubble) => (
@@ -720,6 +759,63 @@ export const OnAir = () => {
     </div>
   );
 };
+
+// Who's on the other end. The name and location fill in once you've
+// copied the line that gives them.
+const StationCard = ({
+  title,
+  station,
+  heard,
+}: {
+  title: string;
+  station?: StationInfo;
+  heard: string;
+}) => {
+  if (!station) return null;
+  const known = (value?: string) =>
+    value !== undefined && heard.includes(value.toUpperCase());
+
+  return (
+    <div className="station-card">
+      <div className="station-card__call">
+        <small>{title}</small>
+        <b>{station.call}</b>
+      </div>
+      {station.name !== undefined && (
+        <div className="station-card__field">
+          <small>Name</small>
+          <span>{known(station.name) ? station.name : "?"}</span>
+        </div>
+      )}
+      {station.qth !== undefined && (
+        <div className="station-card__field">
+          <small>Location</small>
+          <span>{known(station.qth) ? station.qth : "?"}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const RadioToggle = ({
+  radio,
+  setRadio,
+}: {
+  radio: boolean;
+  setRadio: (on: boolean) => void;
+}) => (
+  <OptionRow
+    label="Radio conditions"
+    options={["Off", "On"]}
+    selected={radio ? "On" : "Off"}
+    onSelect={(option) => setRadio(option === "On")}
+    hint={
+      radio
+        ? "Static, slow fading and another station nearby, like a real band"
+        : "A clean signal"
+    }
+  />
+);
 
 const lastStationId = (bubbles: Bubble[]) =>
   [...bubbles].reverse().find((b) => b.who === "station")?.id;

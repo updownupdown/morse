@@ -22,6 +22,8 @@ interface KeyboardProps {
   // it answers, so the hint starts over even when a character repeats
   hint?: string;
   hintId?: string | number;
+  // Shown in place of a character, e.g. "AR" for a prosign
+  labels?: Record<string, string>;
 }
 
 const letterRows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
@@ -58,6 +60,7 @@ export const Keyboard = ({
   disabled,
   hint,
   hintId,
+  labels,
 }: KeyboardProps) => {
   // More than 28 custom characters: fall back to rows of ten
   const custom =
@@ -95,7 +98,14 @@ export const Keyboard = ({
                   setGuess(letter);
                 }}
               >
-                <span className="key__letter">{letter}</span>
+                <span
+                  className={clsx(
+                    "key__letter",
+                    labels?.[letter] && "key__letter--prosign",
+                  )}
+                >
+                  {labels?.[letter] ?? letter}
+                </span>
                 {showMorse && (
                   <MorseChar morse={alphaToMorse(letter)} size="sm" />
                 )}

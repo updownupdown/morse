@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { Modes, MorseContext } from "../context/MorseContext";
+import { startFocus } from "../data/DataSources";
 import clsx from "clsx";
 import "./Learn.scss";
 import { alphaToMorse } from "../data/alphaToMorse";
@@ -204,6 +206,7 @@ const emptyMessages: Record<Views, string> = {
 
 const ProgressList = ({ player }: { player: Player }) => {
   const { progress } = useProgress();
+  const { setSelectedMode } = useContext(MorseContext);
   const [skillName, setSkillName] = useLocalStorage(
     "learnProgressSkill",
     "Receiving",
@@ -248,6 +251,22 @@ const ProgressList = ({ player }: { player: Player }) => {
           </button>
         ))}
       </div>
+
+      {(currentView === Views.Missed || currentView === Views.Learning) &&
+        chars.length > 0 && (
+          <button
+            className="btn btn--outlined learn-practice"
+            onClick={() => {
+              startFocus(chars.slice(0, 8), skill);
+              setSelectedMode(skill === "receive" ? Modes.Receive : Modes.Send);
+            }}
+          >
+            <span>
+              Practice {chars.length > 8 ? "the top 8" : "these"} in{" "}
+              {skill === "receive" ? "Receive" : "Send"}
+            </span>
+          </button>
+        )}
 
       {chars.length === 0 ? (
         <p className="learn__hint learn__hint--empty">

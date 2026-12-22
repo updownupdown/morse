@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo } from "react";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import {
+  addPracticeTime,
   advanceLesson,
   defaultProgress,
   normalizeProgress,
@@ -22,6 +23,8 @@ interface ProgressContextProps {
   // After a lesson round; returns the character unlocked, if any
   completeLesson: (skill: Skill, accuracy: number) => string | undefined;
   resetProgress: () => void;
+  // Add practice time (ms) to today's total
+  addTime: (ms: number) => void;
 }
 
 const ProgressContext = createContext<ProgressContextProps | null>(null);
@@ -59,6 +62,13 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
     [progress, setProgress],
   );
 
+  const addTime = useCallback(
+    (ms: number) => {
+      setProgress((prev) => addPracticeTime(prev, ms));
+    },
+    [setProgress],
+  );
+
   const resetProgress = useCallback(() => {
     setProgress(defaultProgress);
   }, [setProgress]);
@@ -69,8 +79,9 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
       record,
       completeLesson,
       resetProgress,
+      addTime,
     }),
-    [progress, record, completeLesson, resetProgress],
+    [progress, record, completeLesson, resetProgress, addTime],
   );
 
   return (

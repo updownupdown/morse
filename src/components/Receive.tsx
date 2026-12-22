@@ -1,28 +1,47 @@
 import { useContext, useEffect, useRef } from "react";
 import { Keyboard } from "./Keyboard";
 import "./Receive.scss";
-import { alphaToMorse, alphaToMorseDict } from "../data/alphaToMorse";
+import {
+  alphaToMorse,
+  alphaToMorseDict,
+  prosignChars,
+  prosignLabels,
+} from "../data/alphaToMorse";
 import { useProgress } from "../context/ProgressContext";
 import { lessonChars } from "../progress/progress";
 import { initCode } from "../hooks/useAudio";
 import { MorseContext } from "../context/MorseContext";
 import clsx from "clsx";
 import { SpeakerLineIcon, StopLineIcon } from "../icons/LineIcons";
-import { receiveSources, Sources } from "../data/DataSources";
+import {
+  readFocusChars,
+  receiveSources,
+  Sources,
+} from "../data/DataSources";
 import { digits, punctuation } from "../data/chars";
 import { useQuiz } from "../hooks/useQuiz";
 import { Word } from "./Word";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useAudioContext } from "../context/AudioContext";
 import { QuizSelect, validSource } from "./Send";
-import { SessionMeters, UnlockedNotice } from "./SessionResults";
+import { BreakCard, SessionMeters, UnlockedNotice } from "./SessionResults";
 
 export const Receive = () => {
   const { setPhase, phase, setQuizSource } = useContext(MorseContext);
 
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
 
-  const { setGuess, word, letterIndex, guess, unlocked, stats } = useQuiz();
+  const {
+    setGuess,
+    word,
+    letterIndex,
+    guess,
+    unlocked,
+    unlockLimitReached,
+    stats,
+    resting,
+    resume,
+  } = useQuiz();
   const { progress } = useProgress();
 
   const [storedSource, setSource] = useLocalStorage<Sources>(
@@ -30,6 +49,7 @@ export const Receive = () => {
     Sources.Auto,
   );
   const source = validSource(storedSource, receiveSources);
+  const labels = source === Sources.Prosigns ? prosignLabels : undefined;
 
   useEffect(() => {
     setQuizSource(source);
@@ -115,15 +135,25 @@ export const Receive = () => {
           sources={receiveSources}
           setSource={setSource}
           unlocked={unlocked}
+          unlockLimitReached={unlockLimitReached}
         />
 
         {phase === "guess" && (
           <>
             <SessionMeters />
             <UnlockedNotice char={unlocked} />
-            <div className="quiz__content__word">
-              <Word guess={guess} word={word} letterIndex={letterIndex} />
-            </div>
+            {resting ? (
+              <BreakCard onResume={resume} onFinish={() => setPhase("stats")} />
+            ) : (
+              <div className="quiz__content__word">
+                <Word
+                  guess={guess}
+                  word={word}
+                  letterIndex={letterIndex}
+                  labels={labels}
+                />
+              </div>
+            )}
 
             <div className="quiz__content__action-buttons">
               <button
@@ -167,8 +197,9 @@ export const Receive = () => {
           </button>
         )}
 
-        {phase === "guess" && (
+        {phase === "guess" && !resting && (
           <Keyboard
+            labels={labels}
             setGuess={setGuess}
             hint={
               word !== undefined && letterIndex !== undefined
@@ -179,7 +210,11 @@ export const Receive = () => {
             layout={
               source === Sources.Auto
                 ? lessonChars(progress.lesson.receive)
-                : source === Sources.SpecialChars
+                : source === Sources.Prosigns
+                  ? prosignChars
+                  : source === Sources.Focus
+                    ? readFocusChars()
+                    : source === Sources.SpecialChars
                   ? punctuation
                   : source === Sources.Numbers
                     ? digits

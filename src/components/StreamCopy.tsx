@@ -69,10 +69,18 @@ function position(line: Line) {
 }
 
 // Copy what you hear, line after line, until you go back
-export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
+export const StreamCopy = ({
+  choice,
+  conditions = false,
+}: {
+  choice: StreamChoice;
+  // Static, fading and another station, at Hard
+  conditions?: boolean;
+}) => {
   const { settings, setStats, setSessionLabel } = useContext(MorseContext);
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
-  const { progress, record } = useProgress();
+  const { progress, record, addTime } = useProgress();
+  const lastCharAtRef = useRef(0);
 
   // Auto remembers where it got to
   const [autoLevel, setAutoLevel] = useLocalStorage<StreamLevel>(
@@ -119,6 +127,7 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
     return playMorse(alphaToMorse(text), {
       farnsworth: spacing,
       unitTime: wpmToUnit(wpm),
+      conditions: conditions && levelRef.current === 4,
     });
   }
 
@@ -212,6 +221,12 @@ export const StreamCopy = ({ choice }: { choice: StreamChoice }) => {
     const { expected, index, chars } = position(current);
     if (expected === undefined) return;
     if (lineStartRef.current === null) lineStartRef.current = performance.now();
+
+    // Practice time, leaving out long pauses
+    const now = performance.now();
+    const since = now - lastCharAtRef.current;
+    lastCharAtRef.current = now;
+    if (since > 0 && since < 20000) addTime(since);
 
     const isCorrect = char === expected;
     const { strict, byWord } = streamLevels[levelRef.current];

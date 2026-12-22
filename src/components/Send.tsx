@@ -1,21 +1,27 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { MorseKeys } from "./MorseKeys";
-import { sendSources, sourceLabel, Sources } from "../data/DataSources";
+import {
+  readFocusChars,
+  sendSources,
+  sourceLabel,
+  Sources,
+  startFocus,
+} from "../data/DataSources";
 import clsx from "clsx";
 import { useProgress } from "../context/ProgressContext";
 import {
   charMastery,
   kochOrder,
   lessonChars,
-  nextLessonChar,
   Skill,
+  unlockStatus,
 } from "../progress/progress";
 import { Modes, MorseContext } from "../context/MorseContext";
 import { formatForCSSClass } from "../utils/utils";
 import { initCode } from "../hooks/useAudio";
 import { Phase, useQuiz } from "../hooks/useQuiz";
 import { Word } from "./Word";
-import { alphaToMorse } from "../data/alphaToMorse";
+import { alphaToMorse, prosignLabels } from "../data/alphaToMorse";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { Practice } from "./Practice";
 import { useAudioContext } from "../context/AudioContext";
@@ -26,7 +32,15 @@ import {
   SendLineIcon,
 } from "../icons/LineIcons";
 import { ChoiceCards, IconTabs, SetupHeading } from "./PracticeSetup";
-import { SessionMeters, SessionResults, UnlockedNotice } from "./SessionResults";
+import {
+  BreakCard,
+  charLabel,
+  SessionMeters,
+  SessionResults,
+  UnlockedNotice,
+  useTimingTips,
+} from "./SessionResults";
+import { sendTiming } from "../morse/sendTiming";
 
 // The saved source, if it's still one on offer (older versions had others)
 export function validSource(source: Sources, sources: Sources[]) {
@@ -36,7 +50,17 @@ export function validSource(source: Sources, sources: Sources[]) {
 export const Send = () => {
   const { setQuizSource, phase, setPhase } = useContext(MorseContext);
   const { playMorse } = useAudioContext();
-  const { setGuess, word, letterIndex, guess, unlocked } = useQuiz();
+  const {
+    setGuess,
+    word,
+    letterIndex,
+    guess,
+    unlocked,
+    unlockLimitReached,
+    resting,
+    resume,
+  } = useQuiz();
+  const timing = useTimingTips();
 
   const [practiceWord, setPracticeWord] = useLocalStorage("practiceWord", "");
   const practiceWordRef = useRef(practiceWord);
@@ -51,6 +75,11 @@ export const Send = () => {
   useEffect(() => {
     setQuizSource(source);
   }, [source]);
+
+  // Timing feedback covers this session only
+  useEffect(() => {
+    if (phase === "prepare") sendTiming.reset();
+  }, [phase]);
 
   function addPracticeCharacter(char: string) {
     // Don't add more than one wordbreak in a row
@@ -76,6 +105,7 @@ export const Send = () => {
           sources={sendSources}
           setSource={setSource}
           unlocked={unlocked}
+          unlockLimitReached={unlockLimitReached}
         />
 
         {phase === "practice" && (
@@ -90,9 +120,21 @@ export const Send = () => {
           <>
             <SessionMeters />
             <UnlockedNotice char={unlocked} />
-            <div className="quiz__content__word">
-              <Word guess={guess} word={word} letterIndex={letterIndex} />
-            </div>
+            {resting ? (
+              <BreakCard onResume={resume} onFinish={() => setPhase("stats")} />
+            ) : (
+              <div className="quiz__content__word">
+                <Word
+                  guess={guess}
+                  word={word}
+                  letterIndex={letterIndex}
+                  labels={source === Sources.Prosigns ? prosignLabels : undefined}
+                />
+              </div>
+            )}
+            {timing && timing.tips.length > 0 && !resting && (
+              <p className="quiz__timing">{timing.tips[0]}</p>
+            )}
           </>
         )}
       </div>
@@ -155,6 +197,8 @@ const sourceGlyphs: Record<Sources, string> = {
   [Sources.SpecialChars]: "?!/",
   [Sources.Numbers]: "123",
   [Sources.Abbreviations]: "73",
+  [Sources.Prosigns]: "AR",
+  [Sources.Focus]: "",
 };
 
 const sourceDescs: Record<Sources, string> = {
@@ -167,6 +211,8 @@ const sourceDescs: Record<Sources, string> = {
   [Sources.SpecialChars]: "Punctuation and signs",
   [Sources.Numbers]: "Groups of digits",
   [Sources.Abbreviations]: "Ham radio shorthand",
+  [Sources.Prosigns]: "AR, AS, BT, KN and SK",
+  [Sources.Focus]: "The characters you picked to work on",
 };
 
 interface QuizSelectProps {
@@ -177,6 +223,8 @@ interface QuizSelectProps {
   setSource: (source: Sources) => void;
   // The character Auto practice just unlocked
   unlocked?: string;
+  // No more new characters this session
+  unlockLimitReached?: boolean;
 }
 
 export const QuizSelect = ({
@@ -186,12 +234,12 @@ export const QuizSelect = ({
   setSource,
   sources,
   unlocked,
+  unlockLimitReached,
 }: QuizSelectProps) => {
-  const { selectedMode } = useContext(MorseContext);
+  const { selectedMode, stats } = useContext(MorseContext);
   const { progress } = useProgress();
   const skill: Skill = selectedMode === Modes.Receive ? "receive" : "send";
   const lessonLevel = progress.lesson[skill];
-  const nextChar = nextLessonChar(lessonLevel);
   const unlockedChars = lessonChars(lessonLevel);
   const newest = unlockedChars[unlockedChars.length - 1];
   const knownInPlay = unlockedChars.filter(
@@ -201,7 +249,17 @@ export const QuizSelect = ({
   // Auto suits most people, so the specific drills stay tucked away
   // unless one of them is in use
   const [showDrills, setShowDrills] = useState(source !== Sources.Auto);
-  const drills = sources.filter((s) => s !== Sources.Auto);
+  const drills = sources.filter(
+    (s) => s !== Sources.Auto && s !== Sources.Focus,
+  );
+  const focusChars = source === Sources.Focus ? readFocusChars() : [];
+
+  // Drill the characters that gave trouble
+  function practice(chars: string[]) {
+    startFocus(chars, skill);
+    setPhase("standby");
+    setSource(Sources.Focus);
+  }
 
   if (!["standby", "stats"].includes(phase)) return null;
 
@@ -214,7 +272,24 @@ export const QuizSelect = ({
     <div className="practice-setup">
       <PracticeTabs />
 
-      <SessionResults />
+      <SessionResults onPractice={practice} />
+
+      {source === Sources.Focus && focusChars.length > 0 && (
+        <ChoiceCards
+          label="Focus"
+          columns={1}
+          selected={source}
+          onSelect={() => {}}
+          cards={[
+            {
+              id: Sources.Focus,
+              title: "Focus",
+              desc: `Just these: ${focusChars.map(charLabel).join(" ")}`,
+              glyph: focusChars.slice(0, 3).map(charLabel).join(""),
+            },
+          ]}
+        />
+      )}
 
       <ChoiceCards
         label="Recommended"
@@ -238,15 +313,22 @@ export const QuizSelect = ({
 
       {source === Sources.Auto && (
         <div className="quiz-lesson">
-          {unlocked ? (
+          {unlockLimitReached ? (
+            <span className="quiz-lesson__unlocked">
+              Two new characters this session. The next comes next time,
+              once these have settled.
+            </span>
+          ) : unlocked ? (
             <span className="quiz-lesson__unlocked">
               New character this session: <b>{unlocked}</b>
             </span>
           ) : (
             <span>
-              {nextChar
-                ? `${nextChar} comes next, once ${newest} is known`
-                : "Every character unlocked"}
+              {unlockStatus(
+                progress,
+                skill,
+                phase === "stats" ? stats?.recentAccuracy : undefined,
+              )}
             </span>
           )}
           <div className="quiz-lesson__chars">
