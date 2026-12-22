@@ -137,7 +137,7 @@ export const settingsSpecs: Record<
     hint: "A light on screen follows the code",
   },
   [Setting.AutoPlay]: {
-    title: "Auto-play",
+    title: "Play in Receive",
     values: AutoPlay,
   },
   [Setting.Hints]: {
@@ -170,7 +170,7 @@ export const settingsSpecs: Record<
     step: 2,
   },
   [Setting.Farnsworth]: {
-    title: "Farnsworth",
+    title: "Spacing",
     unit: "x",
     min: 1,
     max: 8,

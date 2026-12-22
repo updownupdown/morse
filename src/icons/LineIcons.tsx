@@ -153,3 +153,9 @@ export const SkipIcon = () => (
     <path fill="none" d="M5 6.5 12 12l-7 5.5zM12.5 6.5l7 5.5-7 5.5z" />
   </LineIcon>
 );
+
+export const StopLineIcon = () => (
+  <LineIcon>
+    <rect fill="none" x="6" y="6" width="12" height="12" rx="2" />
+  </LineIcon>
+);

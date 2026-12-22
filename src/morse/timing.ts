@@ -14,8 +14,8 @@ export type Schedule = {
 
 // Lays a whole message out on a timeline up front, so that playback can be
 // handed to the audio clock in one go instead of chaining timers per beep.
-// Gaps inside a character are always one unit; gaps between characters and
-// words are stretched by the Farnsworth factor.
+// Gaps inside a character are always one unit; gaps between characters (3)
+// and words (7) are stretched by the Farnsworth factor.
 export function buildSchedule(
   morse: string,
   unitMs: number,
@@ -39,6 +39,8 @@ export function buildSchedule(
         time += unitMs;
       }
     } else if (symbol === " ") {
+      // " / " is a single word gap of seven units, not 3 + 7 + 3
+      if (morse[i - 1] === "/" || morse[i + 1] === "/") continue;
       time += unitMs * unitLengths[" "] * farnsworth;
     } else if (symbol === "/") {
       time += unitMs * unitLengths["/"] * farnsworth;

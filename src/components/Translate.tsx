@@ -8,9 +8,8 @@ import {
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import "./Translate.scss";
 import clsx from "clsx";
-import { SpeakerIcon } from "../icons/SpeakerIcon";
+import { SpeakerLineIcon, StopLineIcon } from "../icons/LineIcons";
 import { DeleteIcon } from "../icons/DeleteIcon";
-import { StopIcon } from "../icons/StopIcon";
 import { PasteIcon } from "../icons/PasteIcon";
 import { CopyIcon } from "../icons/CopyIcon";
 import { useAudioContext } from "../context/AudioContext";
@@ -194,7 +193,7 @@ export const Translate = () => {
               onClick={playPauseMorse}
               disabled={!morse.length}
             >
-              {isPlaying ? <StopIcon /> : <SpeakerIcon />}
+              {isPlaying ? <StopLineIcon /> : <SpeakerLineIcon />}
               <span>Play</span>
             </button>
 

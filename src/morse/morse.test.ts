@@ -18,10 +18,10 @@ describe("buildSchedule", () => {
   });
 
   it("uses 3-unit letter gaps and 7-unit word gaps", () => {
-    // "E E" -> ". / ." : 1 + (3 + 7 + 3) + 1
+    // "E E" -> ". / ." : 1 + 7 + 1. The spaces around "/" add nothing.
     const { tones, duration } = buildSchedule(". / .", 100);
-    expect(tones[1].start).toBe(1400);
-    expect(duration).toBe(1500);
+    expect(tones[1].start).toBe(800);
+    expect(duration).toBe(900);
 
     expect(buildSchedule(". .", 100).tones[1].start).toBe(400);
   });
