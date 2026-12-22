@@ -3,6 +3,7 @@ import {
   advanceLesson,
   buildLesson,
   charMastery,
+  charsForView,
   defaultProgress,
   knownCount,
   lessonChars,
@@ -142,5 +143,25 @@ describe("normalizeProgress", () => {
       send: 40,
       receive: 2,
     });
+  });
+});
+
+describe("charsForView", () => {
+  const stats = {
+    A: { attempts: 10, correct: 10, score: 0.95 },
+    B: { attempts: 6, correct: 2, score: 0.3 },
+    C: { attempts: 4, correct: 3, score: 0.7 },
+    D: { attempts: 6, correct: 2, score: 0.5 },
+  };
+  const chars = ["A", "B", "C", "D", "E"];
+
+  it("puts the most missed first, weakest breaking ties", () => {
+    expect(charsForView("missed", stats, chars)).toEqual(["B", "D", "C"]);
+  });
+
+  it("splits characters by mastery", () => {
+    expect(charsForView("known", stats, chars)).toEqual(["A"]);
+    expect(charsForView("learning", stats, chars)).toEqual(["B", "D", "C"]);
+    expect(charsForView("new", stats, chars)).toEqual(["E"]);
   });
 });

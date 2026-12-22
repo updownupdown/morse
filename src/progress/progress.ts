@@ -267,3 +267,42 @@ export function buildLesson(
 
   return set;
 }
+
+// ========== Progress lists ========== //
+export type ProgressView = "missed" | "learning" | "known" | "new";
+
+const missCount = (stat: CharStat | undefined) =>
+  stat ? stat.attempts - stat.correct : 0;
+const scoreOf = (stat: CharStat | undefined) => stat?.score ?? 0;
+
+// The characters for one view of the progress list, in a useful order:
+// the most missed first, the weakest of those learning first, the
+// strongest of those known first, and the rest in the order given
+export function charsForView(
+  view: ProgressView,
+  stats: Record<string, CharStat>,
+  chars: string[],
+): string[] {
+  const stat = (char: string) => stats[char.toUpperCase()];
+
+  switch (view) {
+    case "missed":
+      return chars
+        .filter((char) => missCount(stat(char)) > 0)
+        .sort(
+          (a, b) =>
+            missCount(stat(b)) - missCount(stat(a)) ||
+            scoreOf(stat(a)) - scoreOf(stat(b)),
+        );
+    case "learning":
+      return chars
+        .filter((char) => mastery(stat(char)) === "learning")
+        .sort((a, b) => scoreOf(stat(a)) - scoreOf(stat(b)));
+    case "known":
+      return chars
+        .filter((char) => mastery(stat(char)) === "known")
+        .sort((a, b) => scoreOf(stat(b)) - scoreOf(stat(a)));
+    case "new":
+      return chars.filter((char) => mastery(stat(char)) === "new");
+  }
+}

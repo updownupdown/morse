@@ -1,219 +1,290 @@
-import { useContext, useEffect, useState } from "react";
-import { alphaToMorse, alphaToMorseDict } from "../data/alphaToMorse";
-import "./Learn.scss";
+import { useRef, useState } from "react";
 import clsx from "clsx";
+import "./Learn.scss";
+import { alphaToMorse } from "../data/alphaToMorse";
 import { Tabs } from "./Tabs";
 import { Help } from "./Help";
 import { useAudioContext } from "../context/AudioContext";
-import { MorseContext } from "../context/MorseContext";
 import { IProsign, prosigns } from "../data/prosigns";
 import { MorseChar } from "./MorseChar";
 import { useProgress } from "../context/ProgressContext";
-import { charMastery, knownCount } from "../progress/progress";
-import { letters } from "../data/chars";
+import {
+  CharStat,
+  charsForView,
+  ProgressView,
+  Skill,
+} from "../progress/progress";
+import { digits, letters, punctuation } from "../data/chars";
+import { OptionRow } from "./PracticeSetup";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 
-enum Categories {
-  Letters = "ABC",
-  Numbers = "123",
-  Punctuation = "!@#",
-  Misc = "Misc",
-  Help = "Help",
+enum Sections {
+  Codes = "Codes",
+  Progress = "Progress",
+  Guide = "Guide",
 }
 
-interface SymbolProps {
-  text: string;
-  morse: string;
-  disabled: boolean;
-}
-
-export const Symbol = ({ text, morse, disabled }: SymbolProps) => {
+// Plays one code at a time; tapping another cuts the first short
+function usePlayer() {
   const { playMorse } = useAudioContext();
+  const [playing, setPlaying] = useState<string | undefined>(undefined);
+  const tokenRef = useRef(0);
 
-  const [isPlayingThis, setIsPlayingThis] = useState(false);
-  const { progress } = useProgress();
-  const sendLevel = charMastery(progress, "send", text);
-  const receiveLevel = charMastery(progress, "receive", text);
-
-  useEffect(() => {
-    if (!disabled) {
-      setIsPlayingThis(false);
-    }
-  }, [disabled]);
-
-  return (
-    <button
-      className={clsx("symbol", isPlayingThis && "symbol--is-playing")}
-      onClick={() => {
-        setIsPlayingThis(true);
-        playMorse(morse);
-      }}
-      disabled={disabled}
-    >
-      <div className="symbol__text">{text}</div>
-      <div className="symbol__morse">
-        <MorseChar morse={morse} size="md" />
-      </div>
-      {/* How well it's known: sending on the left, receiving on the right */}
-      <div
-        className="symbol__mastery"
-        aria-label={`Sending: ${sendLevel}. Receiving: ${receiveLevel}.`}
-      >
-        <span className={`pip pip--${sendLevel}`} />
-        <span className={`pip pip--${receiveLevel}`} />
-      </div>
-    </button>
-  );
-};
-
-const parseProsign = (sign: string) => {
-  if (sign.indexOf("<") === -1) {
-    return <span>{sign}</span>;
+  async function play(id: string, morse: string) {
+    const token = ++tokenRef.current;
+    setPlaying(id);
+    await playMorse(morse);
+    if (token === tokenRef.current) setPlaying(undefined);
   }
 
-  const signParts = sign.split(">");
+  return { playing, play };
+}
 
-  return (
-    <span>
-      {signParts.map((part) => {
-        if (part.indexOf("<") !== -1) {
-          return (
-            <span className="linked" key={part}>
-              {part.replace("<", "")}
-            </span>
-          );
-        }
-
-        return <span key={part}>{part}</span>;
-      })}
-    </span>
-  );
-};
-
-type ProsignDictionaryProps = {
-  disabled: boolean;
-};
-
-const Prosign = ({ sign, disabled }: { sign: IProsign; disabled: boolean }) => {
-  const { playMorse } = useAudioContext();
-  const [isPlayingThis, setIsPlayingThis] = useState(false);
-
-  useEffect(() => {
-    if (!disabled) {
-      setIsPlayingThis(false);
-    }
-  }, [disabled]);
-
-  return (
-    <button
-      className={clsx("prosign", isPlayingThis && "prosign--is-playing")}
-      onClick={() => {
-        setIsPlayingThis(true);
-        playMorse(sign.code);
-      }}
-      disabled={disabled}
-    >
-      <div className="prosign__top">
-        <div className="prosign__top__sign">{parseProsign(sign.prosign)}</div>
-
-        <div className="prosign__top__voice">{sign.voice}</div>
-      </div>
-
-      <div className="prosign__code">
-        <MorseChar morse={sign.code} size="lg" />
-      </div>
-
-      <div className="prosign__details">{sign.details}</div>
-    </button>
-  );
-};
-
-const ProsignDictionary = ({ disabled }: ProsignDictionaryProps) => {
-  return (
-    <div className="prosigns">
-      {prosigns.map((sign) => (
-        <Prosign key={sign.prosign} sign={sign} disabled={disabled} />
-      ))}
-    </div>
-  );
-};
+type Player = ReturnType<typeof usePlayer>;
 
 export const Learn = () => {
-  const { isPlaying } = useAudioContext();
-  const { progress } = useProgress();
-  const [selectedCategory, setSelectedCategory] = useState(Categories.Letters);
-
-  let regex: RegExp;
-
-  switch (selectedCategory) {
-    case Categories.Letters:
-      regex = /[a-zA-Z]+/g;
-      break;
-    case Categories.Numbers:
-      regex = /[0-9]+/g;
-      break;
-    case Categories.Punctuation:
-      regex = /[^a-zA-Z0-9]+/g;
-      break;
-  }
+  const [section, setSection] = useLocalStorage<Sections>(
+    "learnSection",
+    Sections.Codes,
+  );
+  const player = usePlayer();
+  const current = Object.values(Sections).includes(section)
+    ? section
+    : Sections.Codes;
 
   return (
     <div className="learn">
       <div className="learn__menu">
         <Tabs
           label="Learn sections"
-          tabs={Object.values(Categories).map((cat) => ({
-            id: cat,
-            label: cat,
-          }))}
-          selected={selectedCategory}
-          onSelect={setSelectedCategory}
+          tabs={Object.values(Sections).map((s) => ({ id: s, label: s }))}
+          selected={current}
+          onSelect={setSection}
         />
       </div>
 
-      {selectedCategory === Categories.Help && <Help />}
+      <div className="learn__content">
+        {current === Sections.Codes && <Codes player={player} />}
+        {current === Sections.Progress && <ProgressList player={player} />}
+        {current === Sections.Guide && <Help />}
+      </div>
+    </div>
+  );
+};
 
-      {selectedCategory !== Categories.Help && (
-        <div className="learn__content">
-          <span className="learn__content__instructions">
-            Tap symbol to play
-          </span>
+// ========== Codes ========== //
+const codeGroups = [
+  { title: "Letters", chars: letters },
+  { title: "Numbers", chars: digits },
+  { title: "Punctuation", chars: punctuation },
+];
 
-          {selectedCategory !== Categories.Misc && (
-            <div className="learn-legend">
-              <span>
-                {knownCount(progress, letters)} of {letters.length} letters
-                known
-              </span>
-              <span className="learn-legend__key">
-                <span className="pip pip--new" /> New
-                <span className="pip pip--learning" /> Learning
-                <span className="pip pip--known" /> Known
-              </span>
-              <span>Left dot: sending. Right dot: receiving.</span>
-            </div>
-          )}
+const Codes = ({ player }: { player: Player }) => (
+  <>
+    <p className="learn__hint">Tap any code to hear it</p>
 
-          {selectedCategory !== Categories.Misc && (
-            <div className="learn__content__symbols">
-              {Object.keys(alphaToMorseDict)
-                .filter((key) => key.match(regex))
-                .map((key, val) => {
-                  return (
-                    <Symbol
-                      key={key}
-                      text={key}
-                      morse={alphaToMorse(key)}
-                      disabled={isPlaying !== undefined}
-                    />
-                  );
-                })}
-            </div>
-          )}
-
-          {selectedCategory === Categories.Misc && (
-            <ProsignDictionary disabled={isPlaying !== undefined} />
-          )}
+    {codeGroups.map((group) => (
+      <section key={group.title} className="learn-group">
+        <h2>{group.title}</h2>
+        <div className="learn-grid">
+          {group.chars.map((char) => (
+            <button
+              key={char}
+              className={clsx(
+                "symbol",
+                player.playing === char && "symbol--playing",
+              )}
+              aria-label={`${char}: ${alphaToMorse(char)}`}
+              onClick={() => player.play(char, alphaToMorse(char))}
+            >
+              <span className="symbol__text">{char}</span>
+              <MorseChar morse={alphaToMorse(char)} size="md" />
+            </button>
+          ))}
         </div>
+      </section>
+    ))}
+
+    <section className="learn-group">
+      <h2>Prosigns</h2>
+      <p className="learn__hint">
+        Procedural signals. A bar means the letters run together as one
+        code.
+      </p>
+      <div className="prosigns">
+        {prosigns.map((sign) => (
+          <Prosign
+            key={sign.prosign}
+            sign={sign}
+            playing={player.playing === sign.prosign}
+            onPlay={() => player.play(sign.prosign, sign.code)}
+          />
+        ))}
+      </div>
+    </section>
+  </>
+);
+
+// "<AR>" draws as AR with a bar over it
+const ProsignName = ({ sign }: { sign: string }) => (
+  <span className="prosign__name">
+    {sign.split(/(<[^>]+>)/).map((part, i) =>
+      part.startsWith("<") ? (
+        <span key={i} className="linked">
+          {part.slice(1, -1)}
+        </span>
+      ) : (
+        <span key={i}>{part}</span>
+      ),
+    )}
+  </span>
+);
+
+const Prosign = ({
+  sign,
+  playing,
+  onPlay,
+}: {
+  sign: IProsign;
+  playing: boolean;
+  onPlay: () => void;
+}) => (
+  <button
+    className={clsx("prosign", playing && "prosign--playing")}
+    onClick={onPlay}
+  >
+    <span className="prosign__top">
+      <ProsignName sign={sign.prosign} />
+      <span className="prosign__voice">{sign.voice}</span>
+    </span>
+    <MorseChar morse={sign.code} size="md" />
+    <span className="prosign__details">{sign.details}</span>
+  </button>
+);
+
+// ========== Progress ========== //
+enum Views {
+  Missed = "Most missed",
+  Learning = "Learning",
+  Known = "Known",
+  New = "Not yet",
+}
+
+const skillNames: Record<string, Skill> = {
+  Sending: "send",
+  Receiving: "receive",
+};
+
+const allChars = [...letters, ...digits, ...punctuation];
+
+const viewKeys: Record<Views, ProgressView> = {
+  [Views.Missed]: "missed",
+  [Views.Learning]: "learning",
+  [Views.Known]: "known",
+  [Views.New]: "new",
+};
+
+const misses = (stat: CharStat) => stat.attempts - stat.correct;
+
+const emptyMessages: Record<Views, string> = {
+  [Views.Missed]: "No mistakes yet. Characters you get wrong will show here.",
+  [Views.Learning]: "Characters you've started on will show here.",
+  [Views.Known]:
+    "A character counts as known once you get it right most of the time, over at least eight tries.",
+  [Views.New]: "You've tried every character.",
+};
+
+const ProgressList = ({ player }: { player: Player }) => {
+  const { progress } = useProgress();
+  const [skillName, setSkillName] = useLocalStorage(
+    "learnProgressSkill",
+    "Receiving",
+  );
+  const [view, setView] = useLocalStorage<Views>(
+    "learnProgressView",
+    Views.Missed,
+  );
+  const skill = skillNames[skillName] ?? "receive";
+  const currentView = Object.values(Views).includes(view) ? view : Views.Missed;
+  const stats = progress[skill];
+
+  const counts = Object.values(Views).map(
+    (v) => [v, charsForView(viewKeys[v], stats, allChars).length] as const,
+  );
+  const chars = charsForView(viewKeys[currentView], stats, allChars);
+
+  return (
+    <div className="learn-progress">
+      <OptionRow
+        label="Skill"
+        options={Object.keys(skillNames)}
+        selected={skillName}
+        onSelect={setSkillName}
+      />
+
+      <div className="learn-filters" role="radiogroup" aria-label="Show">
+        {counts.map(([v, count]) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={v === currentView}
+            className={clsx(
+              "learn-filter",
+              v === currentView && "learn-filter--selected",
+            )}
+            onClick={() => setView(v)}
+          >
+            <b>{count}</b>
+            <span>{v}</span>
+          </button>
+        ))}
+      </div>
+
+      {chars.length === 0 ? (
+        <p className="learn__hint learn__hint--empty">
+          {emptyMessages[currentView]}
+        </p>
+      ) : (
+        <ul className="learn-rows">
+          {chars.map((char) => {
+            const stat = stats[char];
+            const accuracy = stat ? Math.round(stat.score * 100) : undefined;
+
+            return (
+              <li key={char}>
+                <button
+                  className={clsx(
+                    "learn-row",
+                    player.playing === char && "learn-row--playing",
+                  )}
+                  onClick={() => player.play(char, alphaToMorse(char))}
+                >
+                  <span className="learn-row__char">{char}</span>
+                  <span className="learn-row__code">
+                    <MorseChar morse={alphaToMorse(char)} size="md" />
+                  </span>
+                  {stat ? (
+                    <span className="learn-row__stats">
+                      <span className="learn-row__meter">
+                        <i style={{ width: `${accuracy}%` }} />
+                      </span>
+                      <span>
+                        {accuracy}% lately,{" "}
+                        {misses(stat) > 0
+                          ? `missed ${misses(stat)} of ${stat.attempts}`
+                          : `${stat.attempts} right`}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="learn-row__stats">
+                      <span>Not tried yet</span>
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
