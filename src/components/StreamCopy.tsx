@@ -62,9 +62,8 @@ function position(line: Line) {
     // The next character starts a new word
     atWordStart:
       index === 0 ||
-      lineWords
-        .slice(0, wordIndex)
-        .reduce((sum, w) => sum + w.length, 0) === index,
+      lineWords.slice(0, wordIndex).reduce((sum, w) => sum + w.length, 0) ===
+        index,
   };
 }
 

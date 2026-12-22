@@ -154,7 +154,10 @@ export function addPracticeTime(
 
   const keys = Object.keys(practiceMs);
   if (keys.length > 400) {
-    keys.sort().slice(0, keys.length - 400).forEach((k) => delete practiceMs[k]);
+    keys
+      .sort()
+      .slice(0, keys.length - 400)
+      .forEach((k) => delete practiceMs[k]);
   }
   return { ...progress, practiceMs };
 }
@@ -350,7 +353,9 @@ export function buildLesson(
 
   for (let i = 0; i < groups; i++) {
     if (useWords && i % 2 === 1) {
-      set.push(spellable[Math.floor(random() * spellable.length)].toUpperCase());
+      set.push(
+        spellable[Math.floor(random() * spellable.length)].toUpperCase(),
+      );
       continue;
     }
 

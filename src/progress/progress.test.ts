@@ -10,6 +10,12 @@ import {
   normalizeProgress,
   readyToUnlock,
   recordAttempt,
+  addPracticeTime,
+  charWeight,
+  practiceToday,
+  Progress,
+  rollingAccuracy,
+  unlockStatus,
   streak,
   weightedOrder,
   wordsFromChars,
@@ -64,7 +70,14 @@ describe("recordAttempt", () => {
   });
 
   it("ignores the time of a very long pause", () => {
-    let p = recordAttempt(defaultProgress, "send", "K", true, new Date(), 60000);
+    let p = recordAttempt(
+      defaultProgress,
+      "send",
+      "K",
+      true,
+      new Date(),
+      60000,
+    );
     expect(p.send.K.time).toBeUndefined();
     expect(p.send.K.score).toBe(1);
     p = recordAttempt(p, "send", "K", true, new Date(), 1200);
@@ -72,7 +85,13 @@ describe("recordAttempt", () => {
   });
 
   it("logs each practice day once", () => {
-    let p = recordAttempt(defaultProgress, "send", "K", true, day("2026-11-10"));
+    let p = recordAttempt(
+      defaultProgress,
+      "send",
+      "K",
+      true,
+      day("2026-11-10"),
+    );
     p = recordAttempt(p, "send", "K", true, day("2026-11-10"));
     p = recordAttempt(p, "send", "K", true, day("2026-11-11"));
     expect(p.days).toEqual(["2026-11-10", "2026-11-11"]);
@@ -110,7 +129,17 @@ describe("lessons", () => {
   });
 
   it("builds rounds from the lesson's characters only", () => {
-    const words = ["mark", "arm", "sum", "rum", "mars", "ram", "us", "musk", "zebra"];
+    const words = [
+      "mark",
+      "arm",
+      "sum",
+      "rum",
+      "mars",
+      "ram",
+      "us",
+      "musk",
+      "zebra",
+    ];
     const set = buildLesson(6, {}, words, 6, seeded());
     const allowed = new Set(lessonChars(6));
 
@@ -187,5 +216,60 @@ describe("charsForView", () => {
     expect(charsForView("known", stats, chars)).toEqual(["A"]);
     expect(charsForView("learning", stats, chars)).toEqual(["B", "D", "C"]);
     expect(charsForView("new", stats, chars)).toEqual(["E"]);
+  });
+});
+
+describe("unlocking with slow answers", () => {
+  it("doesn't let slow but right answers hold back the next character", () => {
+    let p: Progress = { ...defaultProgress, lesson: { send: 11, receive: 2 } };
+    for (let i = 0; i < 12; i++) {
+      p = recordAttempt(p, "send", "W", true, new Date(), 7000);
+    }
+    // Slow, so not yet "known"...
+    expect(charMastery(p, "send", "W")).toBe("learning");
+    // ...but solid, so it doesn't block the next one
+    expect(readyToUnlock(p, "send", 93)).toBe(true);
+  });
+
+  it("drills slow characters more often", () => {
+    const quick = { attempts: 10, correct: 10, score: 1, time: 800 };
+    const slow = { ...quick, time: 6000 };
+    expect(charWeight(slow)).toBeGreaterThan(charWeight(quick));
+  });
+});
+
+describe("rollingAccuracy", () => {
+  it("looks only at the last 50 answers", () => {
+    const old = Array(100).fill(false);
+    const recent = Array(50).fill(true);
+    expect(rollingAccuracy([...old, ...recent])).toBe(100);
+    expect(rollingAccuracy([...recent, ...Array(5).fill(false)])).toBe(90);
+  });
+});
+
+describe("unlockStatus", () => {
+  it("says what's still needed", () => {
+    const p: Progress = {
+      ...defaultProgress,
+      send: { M: { attempts: 3, correct: 3, score: 1 } },
+    };
+    expect(unlockStatus(p, "send")).toBe(
+      "R comes next, after 5 more tries at M",
+    );
+    const solid: Progress = {
+      ...p,
+      send: { M: { attempts: 9, correct: 9, score: 1 } },
+    };
+    expect(unlockStatus(solid, "send", 80)).toContain("80% now");
+  });
+});
+
+describe("addPracticeTime", () => {
+  it("adds up today's practice", () => {
+    const today = day("2026-12-22");
+    let p = addPracticeTime(defaultProgress, 60000, today);
+    p = addPracticeTime(p, 30000, today);
+    expect(practiceToday(p, today)).toBe(90000);
+    expect(practiceToday(p, day("2026-12-23"))).toBe(0);
   });
 });

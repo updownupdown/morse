@@ -25,6 +25,23 @@ export enum AutoPlay {
   Off = "Off",
 }
 
+// Minutes of practice a day to aim for
+export enum DailyGoals {
+  Off = "Off",
+  Five = "5 min",
+  Ten = "10 min",
+  Fifteen = "15 min",
+  Twenty = "20 min",
+}
+
+export const dailyGoalMinutes: Record<DailyGoals, number> = {
+  [DailyGoals.Off]: 0,
+  [DailyGoals.Five]: 5,
+  [DailyGoals.Ten]: 10,
+  [DailyGoals.Fifteen]: 15,
+  [DailyGoals.Twenty]: 20,
+};
+
 export enum KeyTypes {
   Straight = "Straight",
   IambicA = "Iambic A",
@@ -32,7 +49,11 @@ export enum KeyTypes {
   Ultimatic = "Ultimatic",
 }
 
-type SettingsValues = typeof Hints | typeof KeyTypes | typeof AutoPlay;
+type SettingsValues =
+  | typeof Hints
+  | typeof KeyTypes
+  | typeof AutoPlay
+  | typeof DailyGoals;
 
 export const KeyTypesNames: Record<KeyTypes, string> = {
   [KeyTypes.Straight]: "Straight Key",
@@ -53,6 +74,7 @@ export enum Setting {
   Theme = "Theme",
   Vibrate = "Vibrate",
   Flash = "Flash",
+  DailyGoal = "DailyGoal",
 }
 
 export type Settings = {
@@ -69,6 +91,7 @@ export type Settings = {
   [Setting.Theme]: Themes;
   [Setting.Vibrate]: boolean;
   [Setting.Flash]: boolean;
+  [Setting.DailyGoal]: DailyGoals;
 };
 
 export const defaultSettings: Settings = {
@@ -85,6 +108,7 @@ export const defaultSettings: Settings = {
   [Setting.Theme]: Themes.Teal,
   [Setting.Vibrate]: false,
   [Setting.Flash]: false,
+  [Setting.DailyGoal]: DailyGoals.Ten,
 };
 
 // Settings saved by an older version keep their values; anything added
@@ -100,7 +124,10 @@ export function normalizeSettings(stored: unknown): Settings {
     if (typeof value !== typeof defaultSettings[key]) return;
     if (specs.values && !Object.values(specs.values).includes(value as never))
       return;
-    if (key === Setting.Theme && !Object.values(Themes).includes(value as Themes))
+    if (
+      key === Setting.Theme &&
+      !Object.values(Themes).includes(value as Themes)
+    )
       return;
 
     settings[key] = value;
@@ -135,6 +162,10 @@ export const settingsSpecs: Record<
   [Setting.Flash]: {
     title: "Flash",
     hint: "A light on screen follows the code",
+  },
+  [Setting.DailyGoal]: {
+    title: "Daily goal",
+    values: DailyGoals,
   },
   [Setting.AutoPlay]: {
     title: "Play in Receive",
@@ -195,6 +226,7 @@ export enum Menus {
   Theme = "Theme",
   Vibrate = "Vibrate",
   Flash = "Flash",
+  DailyGoal = "DailyGoal",
 }
 
 export enum Modes {

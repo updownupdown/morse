@@ -100,7 +100,8 @@ function addConditions(
 
   // Another station (QRM), a little off frequency, faster and quieter
   const other = ctx.createOscillator();
-  other.frequency.value = frequency + (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 220);
+  other.frequency.value =
+    frequency + (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 220);
   const otherGain = ctx.createGain();
   otherGain.gain.value = 0.0001;
   other.connect(otherGain).connect(ctx.destination);
@@ -340,7 +341,13 @@ export function useAudio() {
     voice.osc.stop(endAt + 0.01);
 
     const extras = options.conditions
-      ? addConditions(ctx, voice, { startAt, endAt, frequency, volume, unitTime })
+      ? addConditions(ctx, voice, {
+          startAt,
+          endAt,
+          frequency,
+          volume,
+          unitTime,
+        })
       : [];
 
     const leadMs = (startAt - ctx.currentTime) * 1000;

@@ -44,7 +44,10 @@ function rowsFor(layout: KeyboardLayout): { rows: string[][]; kind: string } {
   }
 
   // Custom characters: rows of up to seven large keys
-  const perRow = layout.length <= 7 ? 7 : Math.ceil(layout.length / Math.ceil(layout.length / 7));
+  const perRow =
+    layout.length <= 7
+      ? 7
+      : Math.ceil(layout.length / Math.ceil(layout.length / 7));
   const rows: string[][] = [];
   for (let i = 0; i < layout.length; i += perRow) {
     rows.push(layout.slice(i, i + perRow));

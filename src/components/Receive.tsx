@@ -13,11 +13,7 @@ import { initCode } from "../hooks/useAudio";
 import { MorseContext } from "../context/MorseContext";
 import clsx from "clsx";
 import { SpeakerLineIcon, StopLineIcon } from "../icons/LineIcons";
-import {
-  readFocusChars,
-  receiveSources,
-  Sources,
-} from "../data/DataSources";
+import { focusKeys, receiveSources, Sources } from "../data/DataSources";
 import { digits, punctuation } from "../data/chars";
 import { useQuiz } from "../hooks/useQuiz";
 import { Word } from "./Word";
@@ -106,7 +102,11 @@ export const Receive = () => {
       } else if (e.code === "ArrowRight" && !isPlayingWord()) {
         playPauseLetter();
         e.preventDefault();
-      } else if (e.key.length === 1 && e.key !== " " && alphaToMorseDict[e.key.toUpperCase()]) {
+      } else if (
+        e.key.length === 1 &&
+        e.key !== " " &&
+        alphaToMorseDict[e.key.toUpperCase()]
+      ) {
         // Any character with a code: letters, digits and punctuation
         setGuess(e.key.toUpperCase());
         e.preventDefault();
@@ -213,14 +213,14 @@ export const Receive = () => {
                 : source === Sources.Prosigns
                   ? prosignChars
                   : source === Sources.Focus
-                    ? readFocusChars()
+                    ? focusKeys(progress.lesson.receive)
                     : source === Sources.SpecialChars
-                  ? punctuation
-                  : source === Sources.Numbers
-                    ? digits
-                    : source === Sources.Abbreviations
-                    ? "alnum"
-                    : "letters"
+                      ? punctuation
+                      : source === Sources.Numbers
+                        ? digits
+                        : source === Sources.Abbreviations
+                          ? "alnum"
+                          : "letters"
             }
           />
         )}

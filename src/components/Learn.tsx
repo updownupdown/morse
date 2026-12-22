@@ -111,8 +111,7 @@ const Codes = ({ player }: { player: Player }) => (
     <section className="learn-group">
       <h2>Prosigns</h2>
       <p className="learn__hint">
-        Procedural signals. A bar means the letters run together as one
-        code.
+        Procedural signals. A bar means the letters run together as one code.
       </p>
       <div className="prosigns">
         {prosigns.map((sign) => (

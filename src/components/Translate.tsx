@@ -255,26 +255,26 @@ export const Translate = () => {
           {!isAlphaInput ? (
             <Output tokens={[...alpha]} active={active} />
           ) : (
-          <textarea
-            name="alpha"
-            className="translate-alpha"
-            placeholder={!isAlphaInput ? "" : "Enter text"}
-            value={alpha}
-            onChange={(e) => {
-              const pointer = e.target.selectionStart;
-              const element = e.target;
+            <textarea
+              name="alpha"
+              className="translate-alpha"
+              placeholder={!isAlphaInput ? "" : "Enter text"}
+              value={alpha}
+              onChange={(e) => {
+                const pointer = e.target.selectionStart;
+                const element = e.target;
 
-              setAlpha(e.target.value);
+                setAlpha(e.target.value);
 
-              window.requestAnimationFrame(() => {
-                element.selectionStart = pointer;
-                element.selectionEnd = pointer;
-              });
-            }}
-            onPaste={(e) => {
-              setAlpha((prev) => prev + e.clipboardData.getData("Text"));
-            }}
-          />
+                window.requestAnimationFrame(() => {
+                  element.selectionStart = pointer;
+                  element.selectionEnd = pointer;
+                });
+              }}
+              onPaste={(e) => {
+                setAlpha((prev) => prev + e.clipboardData.getData("Text"));
+              }}
+            />
           )}
         </div>
 
@@ -290,7 +290,7 @@ export const Translate = () => {
               disabled={!morse.length}
             >
               {isPlaying ? <StopLineIcon /> : <SpeakerLineIcon />}
-              <span>Play</span>
+              <span>{isPlaying ? "Stop" : "Play"}</span>
             </button>
 
             {isAlphaInput && (
@@ -331,29 +331,32 @@ export const Translate = () => {
               morse
             />
           ) : (
-          <textarea
-            name="morse"
-            className="translate-morse"
-            value={morse}
-            placeholder={isAlphaInput ? "" : 'Use ".", "-", spaces, or slashes'}
-            onKeyDown={(e) => {
-              if (e.key.length === 1 && !isAllowedMorseRegex.test(e.key)) {
-                e.preventDefault();
-                e.stopPropagation();
+            <textarea
+              name="morse"
+              className="translate-morse"
+              value={morse}
+              placeholder={
+                isAlphaInput ? "" : 'Use ".", "-", spaces, or slashes'
               }
-            }}
-            onChange={(e) => {
-              setMorse(e.target.value);
-            }}
-            onBlur={() => {
-              setMorse(sanitizeMorse(morse));
-            }}
-            onPaste={(e) => {
-              setMorse(
-                (prev) => prev + sanitizeMorse(e.clipboardData.getData("Text")),
-              );
-            }}
-          />
+              onKeyDown={(e) => {
+                if (e.key.length === 1 && !isAllowedMorseRegex.test(e.key)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              onChange={(e) => {
+                setMorse(e.target.value);
+              }}
+              onBlur={() => {
+                setMorse(sanitizeMorse(morse));
+              }}
+              onPaste={(e) => {
+                setMorse(
+                  (prev) =>
+                    prev + sanitizeMorse(e.clipboardData.getData("Text")),
+                );
+              }}
+            />
           )}
         </div>
       </div>

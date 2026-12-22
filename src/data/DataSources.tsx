@@ -61,6 +61,17 @@ export function readFocusChars(): string[] {
   }
 }
 
+// The lesson characters that go with the focus ones, to tell them apart
+export function focusCompanions(focus: string[], lesson: number) {
+  return kochOrder.slice(0, lesson).filter((c) => !focus.includes(c));
+}
+
+// Everything a Focus round can ask, for Receive's keyboard
+export function focusKeys(lesson: number) {
+  const focus = readFocusChars();
+  return [...focus, ...focusCompanions(focus, lesson)];
+}
+
 // Sets the focus characters, and makes Focus the source for a skill
 export function startFocus(chars: string[], skill: Skill) {
   try {
@@ -194,13 +205,20 @@ export function getWordSet(
       return chunk(weightedOrder(punctuation, stats).slice(0, qty), 5);
     case Sources.Prosigns:
       // One at a time: each is a single code
-      return Array.from({ length: qty }, () => pickWeighted(prosignChars, stats));
+      return Array.from({ length: qty }, () =>
+        pickWeighted(prosignChars, stats),
+      );
     case Sources.Focus: {
       const focus = readFocusChars();
       if (focus.length === 0) return [];
+      // Mostly the focus characters, with others from the lessons mixed in
+      // so there's something to tell them apart from
+      const others = focusCompanions(focus, progress.lesson[skill]);
       return Array.from({ length: qty }, () =>
-        Array.from({ length: Math.min(5, Math.max(focus.length, 3)) }, () =>
-          pickWeighted(focus, stats),
+        Array.from({ length: 5 }, () =>
+          others.length > 0 && Math.random() < 0.3
+            ? others[Math.floor(Math.random() * others.length)]
+            : pickWeighted(focus, stats),
         ).join(""),
       );
     }

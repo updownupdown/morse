@@ -128,7 +128,9 @@ export const Send = () => {
                   guess={guess}
                   word={word}
                   letterIndex={letterIndex}
-                  labels={source === Sources.Prosigns ? prosignLabels : undefined}
+                  labels={
+                    source === Sources.Prosigns ? prosignLabels : undefined
+                  }
                 />
               </div>
             )}
@@ -202,8 +204,7 @@ const sourceGlyphs: Record<Sources, string> = {
 };
 
 const sourceDescs: Record<Sources, string> = {
-  [Sources.Auto]:
-    "Starts with two characters and adds more as you learn them",
+  [Sources.Auto]: "Starts with two characters and adds more as you learn them",
   [Sources.Words]: "Common English words",
   [Sources.Pangrams]: "Short sentences",
   [Sources.Practice]: "Key anything, no prompts",
@@ -315,8 +316,8 @@ export const QuizSelect = ({
         <div className="quiz-lesson">
           {unlockLimitReached ? (
             <span className="quiz-lesson__unlocked">
-              Two new characters this session. The next comes next time,
-              once these have settled.
+              Two new characters this session. The next comes next time, once
+              these have settled.
             </span>
           ) : unlocked ? (
             <span className="quiz-lesson__unlocked">

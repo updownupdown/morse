@@ -105,8 +105,9 @@
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 4px 0;
-  height: 180px;
-  padding: 16px 16px 60px;
+  min-height: 180px;
+  max-height: 50vh;
+  padding: 16px 16px 64px;
 
   border-radius: var(--box-radius);
   background: rgba(var(--background-main-rgb), 1);
@@ -120,7 +121,7 @@
   color: rgba(var(--text-rgb), 1);
 
   @media (max-height: 700px) {
-    height: 160px;
+    min-height: 160px;
   }
 
   &__char {

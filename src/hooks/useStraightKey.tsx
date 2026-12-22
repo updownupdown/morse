@@ -117,9 +117,7 @@ export const useStraightKey = (props: KeyInputProps) => {
     queue.length !== 0 ? <MorseChar morse={queue} size="xl" /> : null;
 
   const morseProgress =
-    pressStart !== null ? (
-      <MorseChar morse={inProgressChar} size="xl" />
-    ) : null;
+    pressStart !== null ? <MorseChar morse={inProgressChar} size="xl" /> : null;
 
   return {
     onPressDown,

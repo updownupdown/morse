@@ -45,9 +45,7 @@ type Trouble = { miss: number; slow: number };
 export function troubleChars(trouble: Record<string, Trouble>) {
   return Object.entries(trouble)
     .filter(([, t]) => t.miss + t.slow > 0)
-    .sort(
-      ([, a], [, b]) => b.miss * 2 + b.slow - (a.miss * 2 + a.slow),
-    )
+    .sort(([, a], [, b]) => b.miss * 2 + b.slow - (a.miss * 2 + a.slow))
     .map(([char]) => char);
 }
 
@@ -259,7 +257,10 @@ export const useQuiz = () => {
             setUnlocked(unlockedChar);
             latestProgress = {
               ...progress,
-              lesson: { ...progress.lesson, [skill]: progress.lesson[skill] + 1 },
+              lesson: {
+                ...progress.lesson,
+                [skill]: progress.lesson[skill] + 1,
+              },
             };
           }
         }

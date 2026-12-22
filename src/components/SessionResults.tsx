@@ -108,7 +108,9 @@ export const SessionResults = ({
 
       {timing && (
         <p className="session-results__timing">
-          {timing.tips.length > 0 ? timing.tips[0] : "Even timing. Nicely keyed"}
+          {timing.tips.length > 0
+            ? timing.tips[0]
+            : "Even timing. Nicely keyed"}
         </p>
       )}
 
@@ -201,8 +203,8 @@ export const BreakCard = ({
   <div className="break-card" role="status">
     <b>Time for a short break</b>
     <span>
-      Ten minutes in. A minute away helps what you practiced sink in, and
-      keeps the next stretch sharp.
+      Ten minutes in. A minute away helps what you practiced sink in, and keeps
+      the next stretch sharp.
     </span>
     <div className="break-card__buttons">
       <button className="btn btn--outlined" onClick={onFinish}>

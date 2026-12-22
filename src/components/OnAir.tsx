@@ -6,10 +6,7 @@ import { useAudioContext } from "../context/AudioContext";
 import { useProgress } from "../context/ProgressContext";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { initCode } from "../hooks/useAudio";
-import {
-  alphaToMorse,
-  calculateMorseUnitLength,
-} from "../data/alphaToMorse";
+import { alphaToMorse, calculateMorseUnitLength } from "../data/alphaToMorse";
 import {
   ConversationNode,
   conversationChars,
@@ -271,11 +268,7 @@ export const OnAir = () => {
 
         const wordEnd = text.indexOf(" ", i);
         const upTo =
-          reveal === "words"
-            ? wordEnd === -1
-              ? text.length
-              : wordEnd
-            : i + 1;
+          reveal === "words" ? (wordEnd === -1 ? text.length : wordEnd) : i + 1;
 
         // When the last element of this character (or word) has sounded
         const at = buildSchedule(
@@ -426,7 +419,8 @@ export const OnAir = () => {
     if (turnRef.current.type !== "free") return;
 
     const bubble = bubblesRef.current[bubblesRef.current.length - 1];
-    if (!bubble?.free || bubble.text === "" || bubble.text.endsWith(" ")) return;
+    if (!bubble?.free || bubble.text === "" || bubble.text.endsWith(" "))
+      return;
 
     // A lone K at the end means "over"
     if (/(^| )K$/.test(bubble.text)) return handOver();
@@ -672,7 +666,9 @@ export const OnAir = () => {
           title={script.title}
           station={script.station}
           heard={bubbles
-            .filter((b) => b.who === "station" && (b.shown ?? 0) >= b.text.length)
+            .filter(
+              (b) => b.who === "station" && (b.shown ?? 0) >= b.text.length,
+            )
             .map((b) => b.text)
             .join(" ")}
         />
@@ -682,9 +678,7 @@ export const OnAir = () => {
               <ChatBubble
                 key={bubble.id}
                 bubble={bubble}
-                sending={
-                  stationSending && bubble.id === lastStationId(bubbles)
-                }
+                sending={stationSending && bubble.id === lastStationId(bubbles)}
                 onReveal={() =>
                   updateBubble(bubble.id, (b) => ({
                     ...b,
@@ -745,7 +739,9 @@ export const OnAir = () => {
         </div>
 
         {/* Mounted for the whole session, so the key doesn't jump about */}
-        <div className={clsx("on-air__key", !usesKey && "on-air__key--waiting")}>
+        <div
+          className={clsx("on-air__key", !usesKey && "on-air__key--waiting")}
+        >
           <MorseKeys
             hint={expectedChar ? alphaToMorse(expectedChar) : undefined}
             setGuess={(char) => {
@@ -836,13 +832,20 @@ interface ChatBubbleProps {
   onReplay?: () => void;
 }
 
-const ChatBubble = ({ bubble, sending, onReveal, onReplay }: ChatBubbleProps) => {
+const ChatBubble = ({
+  bubble,
+  sending,
+  onReveal,
+  onReplay,
+}: ChatBubbleProps) => {
   if (bubble.who === "station") {
     const shown = bubble.shown ?? 0;
     const isHidden = shown < bubble.text.length;
 
     return (
-      <div className={clsx("bubble bubble--station", sending && "bubble--sending")}>
+      <div
+        className={clsx("bubble bubble--station", sending && "bubble--sending")}
+      >
         <small>
           <span className="bubble__led" aria-hidden="true" />
           Station
