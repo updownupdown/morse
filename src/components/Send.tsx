@@ -1,11 +1,6 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { MorseKeys } from "./MorseKeys";
-import {
-  sendSources,
-  sourceChars,
-  sourceLabels,
-  Sources,
-} from "../data/DataSources";
+import { sendSources, sourceLabel, Sources } from "../data/DataSources";
 import clsx from "clsx";
 import { useProgress } from "../context/ProgressContext";
 import {
@@ -26,7 +21,7 @@ import { Practice } from "./Practice";
 import { useAudioContext } from "../context/AudioContext";
 import { SendIcon } from "../icons/SendIcon";
 import { ReceiveIcon } from "../icons/ReceiveIcon";
-import { OnAirIcon } from "../icons/LineIcons";
+import { ChevronDownIcon, OnAirIcon } from "../icons/LineIcons";
 import { ChoiceCards, IconTabs, SetupHeading } from "./PracticeSetup";
 import { SessionMeters, SessionResults, UnlockedNotice } from "./SessionResults";
 
@@ -151,8 +146,7 @@ export const PracticeTabs = () => {
 const sourceGlyphs: Record<Sources, string> = {
   [Sources.Auto]: "",
   [Sources.Words]: "cat",
-  [Sources.Pangrams]: "A–Z",
-  [Sources.AllChars]: "A1?",
+  [Sources.Pangrams]: "Abc.",
   [Sources.Practice]: "·–",
   [Sources.Letters]: "ABC",
   [Sources.SpecialChars]: "?!/",
@@ -161,13 +155,13 @@ const sourceGlyphs: Record<Sources, string> = {
 };
 
 const sourceDescs: Record<Sources, string> = {
-  [Sources.Auto]: "Drills what you know and adds new characters slowly",
+  [Sources.Auto]:
+    "Starts with two characters and adds more as you learn them",
   [Sources.Words]: "Common English words",
-  [Sources.Pangrams]: "Sentences using every letter",
-  [Sources.AllChars]: "Letters, numbers and symbols",
-  [Sources.Practice]: "Key anything, with no prompts",
+  [Sources.Pangrams]: "Short sentences",
+  [Sources.Practice]: "Key anything, no prompts",
   [Sources.Letters]: "A to Z, weakest first",
-  [Sources.SpecialChars]: "Numbers and punctuation",
+  [Sources.SpecialChars]: "Punctuation and signs",
   [Sources.Numbers]: "Groups of digits",
   [Sources.Abbreviations]: "Ham radio shorthand",
 };
@@ -197,12 +191,21 @@ export const QuizSelect = ({
   const nextChar = nextLessonChar(lessonLevel);
   const unlockedChars = lessonChars(lessonLevel);
   const newest = unlockedChars[unlockedChars.length - 1];
+  const knownInPlay = unlockedChars.filter(
+    (char) => charMastery(progress, skill, char) === "known",
+  ).length;
 
-  const knownOf = (chars: string[]) =>
-    chars.filter((char) => charMastery(progress, skill, char) === "known")
-      .length;
+  // Auto suits most people, so the specific drills stay tucked away
+  // unless one of them is in use
+  const [showDrills, setShowDrills] = useState(source !== Sources.Auto);
+  const drills = sources.filter((s) => s !== Sources.Auto);
 
   if (!["standby", "stats"].includes(phase)) return null;
+
+  function select(s: Sources) {
+    setPhase("standby");
+    setSource(s);
+  }
 
   return (
     <div className="practice-setup">
@@ -210,36 +213,24 @@ export const QuizSelect = ({
 
       <SessionResults />
 
-      <SetupHeading>What to practise</SetupHeading>
-
       <ChoiceCards
-        label="What to practise"
+        label="Recommended"
         columns={1}
         selected={source}
-        onSelect={(s) => {
-          setPhase("standby");
-          setSource(s);
-        }}
-        cards={sources.map((s) => {
-          const chars = sourceChars(s);
-
-          return {
-            id: s,
-            title: sourceLabels[s] ?? s,
-            desc: sourceDescs[s],
-            glyph: s === Sources.Auto ? newest : sourceGlyphs[s],
-            meter:
-              chars.length === 0
-                ? undefined
-                : s === Sources.Auto
-                  ? {
-                      known: knownOf(unlockedChars),
-                      total: kochOrder.length,
-                      reached: unlockedChars.length,
-                    }
-                  : { known: knownOf(chars), total: chars.length },
-          };
-        })}
+        onSelect={select}
+        cards={[
+          {
+            id: Sources.Auto,
+            title: "Auto",
+            desc: sourceDescs[Sources.Auto],
+            glyph: newest,
+            meter: {
+              known: knownInPlay,
+              total: kochOrder.length,
+              reached: unlockedChars.length,
+            },
+          },
+        ]}
       />
 
       {source === Sources.Auto && (
@@ -269,6 +260,32 @@ export const QuizSelect = ({
             ))}
           </div>
         </div>
+      )}
+
+      <button
+        className={clsx("disclosure", showDrills && "disclosure--open")}
+        aria-expanded={showDrills}
+        onClick={() => setShowDrills(!showDrills)}
+      >
+        <span>Choose a specific drill</span>
+        {source !== Sources.Auto && !showDrills && (
+          <small>{sourceLabel(source)}</small>
+        )}
+        <ChevronDownIcon />
+      </button>
+
+      {showDrills && (
+        <ChoiceCards
+          label="Specific drills"
+          selected={source}
+          onSelect={select}
+          cards={drills.map((s) => ({
+            id: s,
+            title: sourceLabel(s),
+            desc: sourceDescs[s],
+            glyph: sourceGlyphs[s],
+          }))}
+        />
       )}
     </div>
   );

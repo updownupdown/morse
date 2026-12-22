@@ -1,5 +1,5 @@
 import { words } from "./words";
-import { specialChars, letters } from "./chars";
+import { digits, punctuation, letters } from "./chars";
 import { pangrams } from "./pangrams";
 import { abbreviations } from "./abbreviations";
 import {
@@ -15,7 +15,6 @@ export enum Sources {
   Auto = "Auto",
   Words = "Words",
   Pangrams = "Pangrams",
-  AllChars = "Characters",
   Practice = "Free key",
   Letters = "Letters",
   SpecialChars = "Special Characters",
@@ -23,30 +22,26 @@ export enum Sources {
   Abbreviations = "Abbreviations",
 }
 
-export const sendSources = [
-  Sources.Auto,
-  Sources.Words,
-  Sources.Pangrams,
-  Sources.AllChars,
-  Sources.Numbers,
-  Sources.Abbreviations,
-  Sources.Practice,
-];
-export const receiveSources = [
-  Sources.Auto,
-  Sources.Words,
-  Sources.Pangrams,
+// Auto comes first and suits most people; the rest are specific drills.
+// Send and Receive offer the same drills, so they read the same.
+export const drillSources = [
   Sources.Letters,
   Sources.Numbers,
   Sources.SpecialChars,
+  Sources.Words,
+  Sources.Pangrams,
   Sources.Abbreviations,
 ];
+export const sendSources = [Sources.Auto, ...drillSources, Sources.Practice];
+export const receiveSources = [Sources.Auto, ...drillSources];
 
-// Shorter names where the list is tight
+// What each is called on screen (the enum values are what's stored)
 export const sourceLabels: Partial<Record<Sources, string>> = {
   [Sources.SpecialChars]: "Symbols",
-  [Sources.Abbreviations]: "Abbrev.",
+  [Sources.Pangrams]: "Sentences",
 };
+
+export const sourceLabel = (source: Sources) => sourceLabels[source] ?? source;
 
 // How much each batch holds. Practice is continuous: a new batch follows
 // as soon as one is finished, until you go back.
@@ -54,15 +49,12 @@ export const batchQty: Record<Sources, number> = {
   [Sources.Auto]: 6,
   [Sources.Words]: 5,
   [Sources.Pangrams]: 1,
-  [Sources.AllChars]: 10,
   [Sources.Practice]: 1,
   [Sources.Letters]: 10,
   [Sources.SpecialChars]: 10,
   [Sources.Numbers]: 3,
   [Sources.Abbreviations]: 5,
 };
-
-const digits = "0123456789".split("");
 
 // The characters each source draws on, for its "known" count
 export function sourceChars(source: Sources): string[] {
@@ -73,10 +65,8 @@ export function sourceChars(source: Sources): string[] {
     case Sources.Pangrams:
     case Sources.Letters:
       return letters;
-    case Sources.AllChars:
-      return [...letters, ...specialChars];
     case Sources.SpecialChars:
-      return specialChars;
+      return punctuation;
     case Sources.Numbers:
       return digits;
     case Sources.Abbreviations:
@@ -147,15 +137,10 @@ export function getWordSet(
       return Array.from({ length: qty }, () =>
         Array.from({ length: 5 }, () => pickWeighted(digits, stats)).join(""),
       );
-    case Sources.AllChars:
-      return chunk(
-        weightedOrder([...letters, ...specialChars], stats).slice(0, qty),
-        5,
-      );
     case Sources.Letters:
       return chunk(weightedOrder(letters, stats).slice(0, qty), 5);
     case Sources.SpecialChars:
-      return chunk(weightedOrder(specialChars, stats).slice(0, qty), 5);
+      return chunk(weightedOrder(punctuation, stats).slice(0, qty), 5);
     default:
       return [];
   }

@@ -42,6 +42,12 @@ export const ChevronRightIcon = () => (
   </LineIcon>
 );
 
+export const ChevronDownIcon = () => (
+  <LineIcon>
+    <path fill="none" d="m6 9.5 6 6 6-6" />
+  </LineIcon>
+);
+
 export const OnAirIcon = () => (
   <LineIcon>
     <circle fill="none" cx="12" cy="11" r="1.6" />

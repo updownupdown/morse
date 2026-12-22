@@ -308,3 +308,44 @@
     }
   }
 }
+
+// ========== Disclosure ========== //
+// A quiet row that opens more choices below it
+.disclosure {
+  transition: 0.2s ease all;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 4px;
+  flex-shrink: 0;
+
+  font-size: 14px;
+  font-weight: 450;
+  color: rgba(var(--text-rgb), 0.7);
+
+  small {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--accent-input-light);
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    transition: 0.2s ease transform;
+  }
+
+  small + svg {
+    margin-left: 0;
+  }
+
+  &:hover {
+    color: rgba(var(--text-rgb), 0.95);
+  }
+
+  &--open svg {
+    transform: rotate(180deg);
+  }
+}

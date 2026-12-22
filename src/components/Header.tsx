@@ -4,6 +4,7 @@ import "./Header.scss";
 import { Menus, Modes, MorseContext } from "../context/MorseContext";
 import { useAudioContext } from "../context/AudioContext";
 import { initCode } from "../hooks/useAudio";
+import { sourceLabel } from "../data/DataSources";
 import { ChevronLeftIcon, SlidersIcon } from "../icons/LineIcons";
 
 // One header for every screen: "Back" on the left when there's somewhere
@@ -54,7 +55,7 @@ export const Header = () => {
   if (inSession && practiceModes.includes(selectedMode)) {
     const label = sessionLabel ?? [
       selectedMode === Modes.Send ? "Sending" : "Receiving",
-      quizSource ?? "",
+      quizSource ? sourceLabel(quizSource) : "",
     ];
     subtitle = label[0];
     title = label[1];

@@ -55,3 +55,8 @@ export const specialChars = [
   "(",
   ")",
 ];
+
+// The specials without the digits: punctuation and signs
+export const punctuation = specialChars.filter((char) => !/[0-9]/.test(char));
+
+export const digits = "0123456789".split("");

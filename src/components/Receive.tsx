@@ -10,6 +10,7 @@ import { MorseContext } from "../context/MorseContext";
 import { StopIcon } from "../icons/StopIcon";
 import clsx from "clsx";
 import { receiveSources, Sources } from "../data/DataSources";
+import { digits, punctuation } from "../data/chars";
 import { useQuiz } from "../hooks/useQuiz";
 import { Word } from "./Word";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -173,9 +174,11 @@ export const Receive = () => {
             layout={
               source === Sources.Auto
                 ? lessonChars(progress.lesson.receive)
-                : source === Sources.SpecialChars || source === Sources.Numbers
-                  ? "special"
-                  : source === Sources.Abbreviations
+                : source === Sources.SpecialChars
+                  ? punctuation
+                  : source === Sources.Numbers
+                    ? digits
+                    : source === Sources.Abbreviations
                     ? "alnum"
                     : "letters"
             }
