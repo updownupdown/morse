@@ -186,7 +186,7 @@ export const Help = () => {
         </p>
 
         <p>
-          You can change the Farnsworth speed factor used in this app from the
+          You can change the Farnsworth factor, called Spacing, from the
           settings.
         </p>
       </div>

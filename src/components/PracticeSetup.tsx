@@ -159,6 +159,43 @@ export function OptionRow<T extends string>({
   );
 }
 
+// A full-width row of options, with a line about the one chosen
+export function Segmented<T extends string>({
+  label,
+  options,
+  selected,
+  onSelect,
+  hint,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  selected: T;
+  onSelect: (option: T) => void;
+  hint?: string;
+}) {
+  return (
+    <div className="option-row option-row--stacked">
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option.id}
+            role="radio"
+            aria-checked={option.id === selected}
+            className={clsx(
+              "segmented__item",
+              option.id === selected && "segmented__item--selected",
+            )}
+            onClick={() => onSelect(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {hint && <p className="option-row__hint">{hint}</p>}
+    </div>
+  );
+}
+
 export const SetupHeading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="setup-heading">{children}</h2>
 );

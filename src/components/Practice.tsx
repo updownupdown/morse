@@ -2,13 +2,11 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import "./Practice.scss";
 import { Word } from "./Word";
 import { alphaToMorse, unitLengths } from "../data/alphaToMorse";
-import { StopIcon } from "../icons/StopIcon";
-import { SpeakerIcon } from "../icons/SpeakerIcon";
 import { MorseContext, Setting } from "../context/MorseContext";
 import { DeleteIcon } from "../icons/DeleteIcon";
-import { BackspaceIcon } from "../icons/BackspaceIcon";
 import { SlashIcon } from "../icons/SlashIcon";
 import clsx from "clsx";
+import { SpeakerLineIcon, StopLineIcon, BackspaceLineIcon } from "../icons/LineIcons";
 import { useAudioContext } from "../context/AudioContext";
 import { SettingToggle } from "./SettingsModal";
 
@@ -183,7 +181,7 @@ export const Practice = ({
           aria-label={isPlayingWord ? "Stop" : "Play back"}
           disabled={isWordEmpty}
         >
-          {isPlayingWord ? <StopIcon /> : <SpeakerIcon />}
+          {isPlayingWord ? <StopLineIcon /> : <SpeakerLineIcon />}
         </button>
 
         {/* Delete */}
@@ -203,7 +201,7 @@ export const Practice = ({
           aria-label="Delete last character"
           disabled={backspaceIsDisabled}
         >
-          <BackspaceIcon />
+          <BackspaceLineIcon />
         </button>
 
         {/* Wordbreak */}

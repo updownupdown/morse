@@ -10,31 +10,51 @@ import {
 } from "../context/MorseContext";
 import "./SettingsModal.scss";
 import { Modal } from "./Modal";
-import { SpeakerIcon } from "../icons/SpeakerIcon";
 import { ResetIcon } from "../icons/ResetIcon";
 import { alphaToMorse } from "../data/alphaToMorse";
 import { CloseIcon } from "../icons/CloseIcon";
 import { PlusIcon } from "../icons/PlusIcon";
 import { MinusIcon } from "../icons/MinusIcon";
-import { StopIcon } from "../icons/StopIcon";
 import clsx from "clsx";
+import { SpeakerLineIcon, StopLineIcon } from "../icons/LineIcons";
 import { canVibrate } from "../morse/signal";
 import { PaletteIcon } from "../icons/PaletteIcon";
-import { calculateWPM, formatForCSSClass } from "../utils/utils";
+import {
+  effectiveWPM,
+  formatForCSSClass,
+  unitToWPM,
+  wpmToUnit,
+} from "../utils/utils";
 import { useAudioContext } from "../context/AudioContext";
 
 interface SettingSliderProps {
   setting: Setting;
+  // Show and set the value on another scale (e.g. unit time as WPM)
+  scale?: {
+    title: string;
+    unit: string;
+    min: number;
+    max: number;
+    step: number;
+    toShown: (value: number) => number;
+    fromShown: (shown: number) => number;
+  };
 }
 
-export const SettingSlider = ({ setting }: SettingSliderProps) => {
+export const SettingSlider = ({ setting, scale }: SettingSliderProps) => {
   const { settings, setSettings } = useContext(MorseContext);
 
-  const specs = settingsSpecs[setting];
-  const currentValue = Number(settings[setting]);
+  const specs = { ...settingsSpecs[setting], ...scale };
+  const value = Number(settings[setting]);
+  const shown = scale ? scale.toShown(value) : value;
+  const isDefault = value === defaultSettings[setting];
 
-  function setThisSetting(newValue: number) {
-    setSettings({ ...settings, [setting]: newValue });
+  function setShown(newShown: number) {
+    const clamped = Math.min(Math.max(newShown, specs.min!), specs.max!);
+    setSettings({
+      ...settings,
+      [setting]: scale ? scale.fromShown(clamped) : clamped,
+    });
   }
 
   if (
@@ -44,6 +64,9 @@ export const SettingSlider = ({ setting }: SettingSliderProps) => {
     specs.step === undefined
   )
     return null;
+
+  const step = specs.step;
+  const rounded = Math.round(shown / step) * step;
 
   return (
     <div className="setting setting--slider">
@@ -56,9 +79,9 @@ export const SettingSlider = ({ setting }: SettingSliderProps) => {
           <button
             className="reset-btn"
             onClick={() => {
-              setThisSetting(Number(defaultSettings[setting]));
+              setSettings({ ...settings, [setting]: defaultSettings[setting] });
             }}
-            disabled={currentValue === defaultSettings[setting]}
+            disabled={isDefault}
           >
             Reset
           </button>
@@ -66,17 +89,18 @@ export const SettingSlider = ({ setting }: SettingSliderProps) => {
 
         <div className="setting__left__bottom">
           <div className="setting__left__bottom__value">
-            {settings[setting]}
+            {rounded}
             {specs.unit}
           </div>
 
           <input
             type="range"
+            aria-label={specs.title}
             min={specs.min}
             max={specs.max}
-            step={specs.step}
-            value={currentValue}
-            onChange={(e) => setThisSetting(Number(e.target.value))}
+            step={step}
+            value={rounded}
+            onChange={(e) => setShown(Number(e.target.value))}
           />
         </div>
       </div>
@@ -84,26 +108,33 @@ export const SettingSlider = ({ setting }: SettingSliderProps) => {
         <button
           className="btn btn--small"
           aria-label={`Increase ${specs.title}`}
-          onClick={() => {
-            setThisSetting(currentValue + specs.step!);
-          }}
-          disabled={currentValue === specs.max}
+          onClick={() => setShown(rounded + step)}
+          disabled={rounded >= specs.max}
         >
           <PlusIcon />
         </button>
         <button
           className="btn btn--small"
           aria-label={`Decrease ${specs.title}`}
-          onClick={() => {
-            setThisSetting(currentValue - specs.step!);
-          }}
-          disabled={settings[setting] === specs.min}
+          onClick={() => setShown(rounded - step)}
+          disabled={rounded <= specs.min}
         >
           <MinusIcon />
         </button>
       </div>
     </div>
   );
+};
+
+// Speed is set in words per minute, and stored as the length of a unit
+const speedScale = {
+  title: "Speed",
+  unit: " WPM",
+  min: 5,
+  max: 40,
+  step: 1,
+  toShown: unitToWPM,
+  fromShown: wpmToUnit,
 };
 
 interface SettingButtonsProps {
@@ -234,7 +265,7 @@ export const SettingsModal = () => {
           <SettingButtons setting={Setting.Hints} />
           <SettingButtons setting={Setting.AutoPlay} />
 
-          <SettingSlider setting={Setting.UnitTime} />
+          <SettingSlider setting={Setting.UnitTime} scale={speedScale} />
           <SettingSlider setting={Setting.Farnsworth} />
           <SettingSlider setting={Setting.Frequency} />
           <SettingSlider setting={Setting.Volume} />
@@ -242,15 +273,15 @@ export const SettingsModal = () => {
           <div className="settings__content__wpm">
             <div className="settings__content__wpm__text">
               <span>
-                Characters:{" "}
-                {Math.round(calculateWPM(settings[Setting.UnitTime], 1))} WPM
+                Letters at{" "}
+                {Math.round(unitToWPM(settings[Setting.UnitTime]))} WPM
               </span>
               <span>
-                Farnsworth:{" "}
+                Overall{" "}
                 {Math.round(
-                  calculateWPM(
-                    settings[Setting.UnitTime] / settings[Setting.Farnsworth],
-                    1,
+                  effectiveWPM(
+                    settings[Setting.UnitTime],
+                    settings[Setting.Farnsworth],
                   ),
                 )}{" "}
                 WPM
@@ -269,7 +300,7 @@ export const SettingsModal = () => {
                 }
               }}
             >
-              {isPlaying ? <StopIcon /> : <SpeakerIcon />}
+              {isPlaying ? <StopLineIcon /> : <SpeakerLineIcon />}
               <span>{isPlaying ? "Stop" : "Sample"}</span>
             </button>
           </div>

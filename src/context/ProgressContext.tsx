@@ -15,11 +15,6 @@ interface ProgressContextProps {
   record: (skill: Skill, char: string, correct: boolean) => void;
   // After a lesson round; returns the character unlocked, if any
   completeLesson: (skill: Skill, accuracy: number) => string | undefined;
-  // Saves a score if it beats the stored best (higher is better unless
-  // `lowerIsBetter`); returns true for a new best
-  submitBest: (id: string, score: number, lowerIsBetter?: boolean) => boolean;
-  // Stores a value outright (e.g. how far through a set of cases)
-  setBest: (id: string, value: number) => void;
   resetProgress: () => void;
 }
 
@@ -56,33 +51,6 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
     [progress, setProgress],
   );
 
-  const submitBest = useCallback(
-    (id: string, score: number, lowerIsBetter = false) => {
-      const best = progress.bests[id];
-      const isBest =
-        best === undefined || (lowerIsBetter ? score < best : score > best);
-
-      if (isBest) {
-        setProgress((prev) => ({
-          ...prev,
-          bests: { ...prev.bests, [id]: score },
-        }));
-      }
-      return isBest;
-    },
-    [progress, setProgress],
-  );
-
-  const setBest = useCallback(
-    (id: string, value: number) => {
-      setProgress((prev) => ({
-        ...prev,
-        bests: { ...prev.bests, [id]: value },
-      }));
-    },
-    [setProgress],
-  );
-
   const resetProgress = useCallback(() => {
     setProgress(defaultProgress);
   }, [setProgress]);
@@ -92,11 +60,9 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
       progress,
       record,
       completeLesson,
-      submitBest,
-      setBest,
       resetProgress,
     }),
-    [progress, record, completeLesson, submitBest, setBest, resetProgress],
+    [progress, record, completeLesson, resetProgress],
   );
 
   return (

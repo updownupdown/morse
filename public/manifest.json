@@ -1,7 +1,7 @@
 {
   "name": "MorsePlay",
   "short_name": "MorsePlay",
-  "description": "Learn Morse code by sending, receiving and playing.",
+  "description": "Learn Morse code by sending and receiving.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

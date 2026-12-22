@@ -80,8 +80,7 @@ export function calculateMorseUnitLength(morse: string) {
   let processedMorsed = sanitizeMorse(morse);
 
   // Don't overcount spaces around slashes
-  processedMorsed = processedMorsed.replace(" / ", "/");
-  processedMorsed.split("");
+  processedMorsed = processedMorsed.replaceAll(" / ", "/");
 
   let totalLength = 0;
 

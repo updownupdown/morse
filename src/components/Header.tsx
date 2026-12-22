@@ -4,7 +4,7 @@ import "./Header.scss";
 import { Menus, Modes, MorseContext } from "../context/MorseContext";
 import { useAudioContext } from "../context/AudioContext";
 import { initCode } from "../hooks/useAudio";
-import { games } from "../games/registry";
+import { sourceLabel } from "../data/DataSources";
 import { ChevronLeftIcon, SlidersIcon } from "../icons/LineIcons";
 
 // One header for every screen: "Back" on the left when there's somewhere
@@ -14,8 +14,6 @@ export const Header = () => {
   const {
     setSelectedMenu,
     selectedMode,
-    setSelectedMode,
-    routeParam,
     selectedMenu,
     quizSource,
     phase,
@@ -26,12 +24,8 @@ export const Header = () => {
 
   const { playMorse, stopMorse } = useAudioContext();
 
-  const game =
-    selectedMode === Modes.Play
-      ? games.find((g) => g.id === routeParam)
-      : undefined;
   const inSession = isSessionPhase(phase);
-  const canGoBack = inSession || game !== undefined;
+  const canGoBack = inSession;
 
   useEffect(() => {
     if (selectedMenu !== undefined) {
@@ -51,8 +45,6 @@ export const Header = () => {
           ? "stats"
           : "standby",
       );
-    } else if (game) {
-      setSelectedMode(Modes.Play);
     }
   }
 
@@ -60,12 +52,10 @@ export const Header = () => {
   let title: React.ReactNode;
   let subtitle: string | undefined;
 
-  if (game) {
-    title = game.name;
-  } else if (inSession && practiceModes.includes(selectedMode)) {
+  if (inSession && practiceModes.includes(selectedMode)) {
     const label = sessionLabel ?? [
       selectedMode === Modes.Send ? "Sending" : "Receiving",
-      quizSource ?? "",
+      quizSource ? sourceLabel(quizSource) : "",
     ];
     subtitle = label[0];
     title = label[1];

@@ -1,15 +1,15 @@
 import { useContext, useEffect, useRef } from "react";
 import { Keyboard } from "./Keyboard";
 import "./Receive.scss";
-import { SpeakerIcon } from "../icons/SpeakerIcon";
 import { alphaToMorse, alphaToMorseDict } from "../data/alphaToMorse";
 import { useProgress } from "../context/ProgressContext";
 import { lessonChars } from "../progress/progress";
 import { initCode } from "../hooks/useAudio";
 import { MorseContext } from "../context/MorseContext";
-import { StopIcon } from "../icons/StopIcon";
 import clsx from "clsx";
+import { SpeakerLineIcon, StopLineIcon } from "../icons/LineIcons";
 import { receiveSources, Sources } from "../data/DataSources";
+import { digits, punctuation } from "../data/chars";
 import { useQuiz } from "../hooks/useQuiz";
 import { Word } from "./Word";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -134,7 +134,7 @@ export const Receive = () => {
                 onClick={playPauseWord}
                 disabled={isPlayingChar()}
               >
-                {isPlayingWord() ? <StopIcon /> : <SpeakerIcon />}
+                {isPlayingWord() ? <StopLineIcon /> : <SpeakerLineIcon />}
                 <span>{isPlayingWord() ? "Stop" : "Word"}</span>
               </button>
 
@@ -146,7 +146,7 @@ export const Receive = () => {
                 onClick={playPauseLetter}
                 disabled={isPlayingWord()}
               >
-                {isPlayingChar() ? <StopIcon /> : <SpeakerIcon />}
+                {isPlayingChar() ? <StopLineIcon /> : <SpeakerLineIcon />}
                 <span>{isPlayingChar() ? "Stop" : "Letter"}</span>
               </button>
             </div>
@@ -173,9 +173,11 @@ export const Receive = () => {
             layout={
               source === Sources.Auto
                 ? lessonChars(progress.lesson.receive)
-                : source === Sources.SpecialChars || source === Sources.Numbers
-                  ? "special"
-                  : source === Sources.Abbreviations
+                : source === Sources.SpecialChars
+                  ? punctuation
+                  : source === Sources.Numbers
+                    ? digits
+                    : source === Sources.Abbreviations
                     ? "alnum"
                     : "letters"
             }

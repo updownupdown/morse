@@ -1,11 +1,12 @@
 import React, { createContext } from "react";
-import { ReceiveIcon } from "../icons/ReceiveIcon";
-import { HomeIcon } from "../icons/HomeIcon";
-import { GamesIcon } from "../icons/GamesIcon";
-import { SendIcon } from "../icons/SendIcon";
-import { OnAirIcon } from "../icons/LineIcons";
-import { TranslateIcon } from "../icons/TranslateIcon";
-import { DictionaryIcon } from "../icons/DictionaryIcon";
+import {
+  HomeLineIcon,
+  LearnIcon,
+  OnAirIcon,
+  ReceiveLineIcon,
+  SendLineIcon,
+  TranslateLineIcon,
+} from "../icons/LineIcons";
 import { Themes } from "../data/themes";
 import { Sources, Stats } from "../data/DataSources";
 import { Phase } from "../hooks/useQuiz";
@@ -136,7 +137,7 @@ export const settingsSpecs: Record<
     hint: "A light on screen follows the code",
   },
   [Setting.AutoPlay]: {
-    title: "Auto-play",
+    title: "Play in Receive",
     values: AutoPlay,
   },
   [Setting.Hints]: {
@@ -169,7 +170,7 @@ export const settingsSpecs: Record<
     step: 2,
   },
   [Setting.Farnsworth]: {
-    title: "Farnsworth",
+    title: "Spacing",
     unit: "x",
     min: 1,
     max: 8,
@@ -207,18 +208,16 @@ export enum Modes {
   Receive = "Receive",
   OnAir = "On Air",
   Learn = "Learn",
-  Play = "Play",
   Translate = "Translate",
 }
 
 export const ModeIcons: Record<Modes, React.ReactNode> = {
-  [Modes.Home]: <HomeIcon />,
-  [Modes.Send]: <SendIcon />,
-  [Modes.Receive]: <ReceiveIcon />,
+  [Modes.Home]: <HomeLineIcon />,
+  [Modes.Send]: <SendLineIcon />,
+  [Modes.Receive]: <ReceiveLineIcon />,
   [Modes.OnAir]: <OnAirIcon />,
-  [Modes.Learn]: <DictionaryIcon />,
-  [Modes.Play]: <GamesIcon />,
-  [Modes.Translate]: <TranslateIcon />,
+  [Modes.Learn]: <LearnIcon />,
+  [Modes.Translate]: <TranslateLineIcon />,
 };
 
 interface ContextProps {

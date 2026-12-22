@@ -1,4 +1,11 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { MorseContext, Setting } from "../context/MorseContext";
 import { clamp } from "../utils/utils";
 import { buildSchedule } from "../morse/timing";
@@ -280,12 +287,17 @@ export function useAudio() {
   // Stop everything if the provider unmounts
   useEffect(() => stopMorse, []);
 
-  return {
-    playMorse,
-    stopMorse,
-    setIsPressed,
-    isPressed,
-    audioInitialized,
-    isPlaying,
-  };
+  // A stable value, so screens using the audio only re-render when
+  // something about it actually changes
+  return useMemo(
+    () => ({
+      playMorse,
+      stopMorse,
+      setIsPressed,
+      isPressed,
+      audioInitialized,
+      isPlaying,
+    }),
+    [playMorse, stopMorse, isPressed, audioInitialized, isPlaying],
+  );
 }

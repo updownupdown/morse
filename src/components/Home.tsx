@@ -21,7 +21,6 @@ const sections: { title: string; links: HomeLink[] }[] = [
       { mode: Modes.Send, title: "Send", desc: "Key words and letters" },
       { mode: Modes.Receive, title: "Receive", desc: "Copy Morse by ear" },
       { mode: Modes.OnAir, title: "On Air", desc: "Hold a conversation" },
-      { mode: Modes.Play, title: "Play", desc: "Games that build speed" },
     ],
   },
   {
@@ -99,17 +98,6 @@ export const Home = () => {
           </div>
         </section>
       ))}
-
-      <div className="home-credit">
-        by James Carmichael&nbsp;&nbsp;-&nbsp;&nbsp;
-        <a
-          href="https://github.com/updownupdown/morse"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-        </a>
-      </div>
     </div>
   );
 };

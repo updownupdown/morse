@@ -19,8 +19,6 @@ export type Progress = {
   lesson: Record<Skill, number>;
   // Days with any practice, as YYYY-MM-DD, oldest first
   days: string[];
-  // Best scores, by game or drill id
-  bests: Record<string, number>;
 };
 
 // The Koch method's usual order: start with two characters at full speed,
@@ -36,7 +34,6 @@ export const defaultProgress: Progress = {
   receive: {},
   lesson: { send: minLesson, receive: minLesson },
   days: [],
-  bests: {},
 };
 
 // Fills in anything missing from stored data (older versions, bad edits)
@@ -53,7 +50,6 @@ export function normalizeProgress(stored: unknown): Progress {
     receive: p.receive ?? {},
     lesson: { send: lesson("send"), receive: lesson("receive") },
     days: Array.isArray(p.days) ? p.days : [],
-    bests: p.bests ?? {},
   };
 }
 
@@ -270,4 +266,43 @@ export function buildLesson(
   }
 
   return set;
+}
+
+// ========== Progress lists ========== //
+export type ProgressView = "missed" | "learning" | "known" | "new";
+
+const missCount = (stat: CharStat | undefined) =>
+  stat ? stat.attempts - stat.correct : 0;
+const scoreOf = (stat: CharStat | undefined) => stat?.score ?? 0;
+
+// The characters for one view of the progress list, in a useful order:
+// the most missed first, the weakest of those learning first, the
+// strongest of those known first, and the rest in the order given
+export function charsForView(
+  view: ProgressView,
+  stats: Record<string, CharStat>,
+  chars: string[],
+): string[] {
+  const stat = (char: string) => stats[char.toUpperCase()];
+
+  switch (view) {
+    case "missed":
+      return chars
+        .filter((char) => missCount(stat(char)) > 0)
+        .sort(
+          (a, b) =>
+            missCount(stat(b)) - missCount(stat(a)) ||
+            scoreOf(stat(a)) - scoreOf(stat(b)),
+        );
+    case "learning":
+      return chars
+        .filter((char) => mastery(stat(char)) === "learning")
+        .sort((a, b) => scoreOf(stat(a)) - scoreOf(stat(b)));
+    case "known":
+      return chars
+        .filter((char) => mastery(stat(char)) === "known")
+        .sort((a, b) => scoreOf(stat(b)) - scoreOf(stat(a)));
+    case "new":
+      return chars.filter((char) => mastery(stat(char)) === "new");
+  }
 }
