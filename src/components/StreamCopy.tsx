@@ -78,7 +78,7 @@ export const StreamCopy = ({
 }) => {
   const { settings, setStats, setSessionLabel } = useContext(MorseContext);
   const { playMorse, stopMorse, isPlaying } = useAudioContext();
-  const { progress, record, addTime } = useProgress();
+  const { progress, record, addTime, recordMix } = useProgress();
   const lastCharAtRef = useRef(0);
 
   // Auto remembers where it got to
@@ -228,6 +228,7 @@ export const StreamCopy = ({
     if (since > 0 && since < 20000) addTime(since);
 
     const isCorrect = char === expected;
+    if (!isCorrect) recordMix("receive", expected, char);
     const { strict, byWord } = streamLevels[levelRef.current];
 
     if (!recordedRef.current.has(index)) {

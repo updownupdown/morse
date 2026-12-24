@@ -33,7 +33,10 @@ export const Receive = () => {
     letterIndex,
     guess,
     unlocked,
+    spedUp,
     unlockLimitReached,
+    playUnit,
+    callsignWpm,
     stats,
     resting,
     resume,
@@ -60,7 +63,7 @@ export const Receive = () => {
     if (isPlayingWord()) {
       stopMorse();
     } else {
-      playMorse(alphaToMorse(word));
+      playMorse(alphaToMorse(word), { unitTime: playUnit });
     }
   }
 
@@ -70,7 +73,7 @@ export const Receive = () => {
     if (isPlayingChar()) {
       stopMorse();
     } else {
-      playMorse(alphaToMorse(word[letterIndex]));
+      playMorse(alphaToMorse(word[letterIndex]), { unitTime: playUnit });
     }
   }
 
@@ -135,12 +138,13 @@ export const Receive = () => {
           sources={receiveSources}
           setSource={setSource}
           unlocked={unlocked}
+          spedUp={spedUp}
           unlockLimitReached={unlockLimitReached}
         />
 
         {phase === "guess" && (
           <>
-            <SessionMeters />
+            <SessionMeters wpm={callsignWpm} />
             <UnlockedNotice char={unlocked} />
             {resting ? (
               <BreakCard onResume={resume} onFinish={() => setPhase("stats")} />
@@ -151,6 +155,8 @@ export const Receive = () => {
                   word={word}
                   letterIndex={letterIndex}
                   labels={labels}
+                  hidden
+                  unitTime={playUnit}
                 />
               </div>
             )}
@@ -218,7 +224,8 @@ export const Receive = () => {
                       ? punctuation
                       : source === Sources.Numbers
                         ? digits
-                        : source === Sources.Abbreviations
+                        : source === Sources.Abbreviations ||
+                            source === Sources.Callsigns
                           ? "alnum"
                           : "letters"
             }

@@ -1,6 +1,8 @@
 import { useContext, useRef, useState } from "react";
 import { Modes, MorseContext } from "../context/MorseContext";
 import { startFocus } from "../data/DataSources";
+import { HistoryChart } from "./HistoryChart";
+import { charLabel } from "./SessionResults";
 import clsx from "clsx";
 import "./Learn.scss";
 import { alphaToMorse } from "../data/alphaToMorse";
@@ -13,6 +15,8 @@ import { useProgress } from "../context/ProgressContext";
 import {
   CharStat,
   charsForView,
+  daysSince,
+  topMixups,
   kochOrder,
   ProgressView,
   Skill,
@@ -167,6 +171,7 @@ const Prosign = ({
 // ========== Progress ========== //
 enum Views {
   Missed = "Most missed",
+  Mixups = "Mix-ups",
   Learning = "Learning",
   Known = "Known",
   New = "Not yet",
@@ -188,6 +193,7 @@ function progressChars(stats: Record<string, CharStat>) {
 
 const viewKeys: Record<Views, ProgressView> = {
   [Views.Missed]: "missed",
+  [Views.Mixups]: "missed",
   [Views.Learning]: "learning",
   [Views.Known]: "known",
   [Views.New]: "new",
@@ -197,6 +203,8 @@ const misses = (stat: CharStat) => stat.attempts - stat.correct;
 
 const emptyMessages: Record<Views, string> = {
   [Views.Missed]: "No mistakes yet. Characters you get wrong will show here.",
+  [Views.Mixups]:
+    "No mix-ups yet. Characters you take for one another will show here, in pairs.",
   [Views.Learning]: "Characters you've started on will show here.",
   [Views.Known]:
     "A character counts as known once you get it right, and quickly, most of the time over at least eight tries.",
@@ -219,10 +227,25 @@ const ProgressList = ({ player }: { player: Player }) => {
   const stats = progress[skill];
   const allChars = progressChars(stats);
 
+  const mixups = topMixups(progress, skill);
   const counts = Object.values(Views).map(
-    (v) => [v, charsForView(viewKeys[v], stats, allChars).length] as const,
+    (v) =>
+      [
+        v,
+        v === Views.Mixups
+          ? mixups.length
+          : charsForView(viewKeys[v], stats, allChars).length,
+      ] as const,
   );
-  const chars = charsForView(viewKeys[currentView], stats, allChars);
+  const chars =
+    currentView === Views.Mixups
+      ? []
+      : charsForView(viewKeys[currentView], stats, allChars);
+
+  function practice(focus: string[]) {
+    startFocus(focus, skill);
+    setSelectedMode(skill === "receive" ? Modes.Receive : Modes.Send);
+  }
 
   return (
     <div className="learn-progress">
@@ -255,10 +278,7 @@ const ProgressList = ({ player }: { player: Player }) => {
         chars.length > 0 && (
           <button
             className="btn btn--outlined learn-practice"
-            onClick={() => {
-              startFocus(chars.slice(0, 8), skill);
-              setSelectedMode(skill === "receive" ? Modes.Receive : Modes.Send);
-            }}
+            onClick={() => practice(chars.slice(0, 8))}
           >
             <span>
               Practice {chars.length > 8 ? "the top 8" : "these"} in{" "}
@@ -267,7 +287,43 @@ const ProgressList = ({ player }: { player: Player }) => {
           </button>
         )}
 
-      {chars.length === 0 ? (
+      {currentView === Views.Mixups ? (
+        mixups.length === 0 ? (
+          <p className="learn__hint learn__hint--empty">
+            {emptyMessages[Views.Mixups]}
+          </p>
+        ) : (
+          <ul className="learn-rows">
+            {mixups.slice(0, 20).map(({ pair, count }) => (
+              <li key={pair.join("")} className="learn-mixup">
+                {pair.map((char) => (
+                  <button
+                    key={char}
+                    className={clsx(
+                      "learn-mixup__char",
+                      player.playing === char && "learn-mixup__char--playing",
+                    )}
+                    onClick={() => player.play(char, alphaToMorse(char))}
+                    aria-label={`Play ${char}`}
+                  >
+                    <b>{charLabel(char)}</b>
+                    <MorseChar morse={alphaToMorse(char)} size="sm" />
+                  </button>
+                ))}
+                <span className="learn-mixup__count">
+                  {count} time{count === 1 ? "" : "s"}
+                </span>
+                <button
+                  className="btn btn--outlined learn-mixup__practice"
+                  onClick={() => practice(pair)}
+                >
+                  <span>Practice</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : chars.length === 0 ? (
         <p className="learn__hint learn__hint--empty">
           {emptyMessages[currentView]}
         </p>
@@ -302,6 +358,8 @@ const ProgressList = ({ player }: { player: Player }) => {
                           : `${stat.attempts} right`}
                         {stat.time !== undefined &&
                           `, ${(Math.max(stat.time, 100) / 1000).toFixed(1)}s to answer`}
+                        {(daysSince(stat) ?? 0) >= 2 &&
+                          `. Last practiced ${daysSince(stat)} days ago`}
                       </span>
                     </span>
                   ) : (
@@ -315,6 +373,11 @@ const ProgressList = ({ player }: { player: Player }) => {
           })}
         </ul>
       )}
+
+      <HistoryChart
+        history={progress.history}
+        practiceMs={progress.practiceMs}
+      />
     </div>
   );
 };

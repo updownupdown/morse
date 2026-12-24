@@ -13,6 +13,8 @@ import {
   charMastery,
   kochOrder,
   lessonChars,
+  minLesson,
+  sendStartLevel,
   Skill,
   unlockStatus,
 } from "../progress/progress";
@@ -32,6 +34,7 @@ import {
   SendLineIcon,
 } from "../icons/LineIcons";
 import { ChoiceCards, IconTabs, SetupHeading } from "./PracticeSetup";
+import { SpeakerLineIcon } from "../icons/LineIcons";
 import {
   BreakCard,
   charLabel,
@@ -56,6 +59,7 @@ export const Send = () => {
     letterIndex,
     guess,
     unlocked,
+    spedUp,
     unlockLimitReached,
     resting,
     resume,
@@ -71,6 +75,8 @@ export const Send = () => {
     Sources.Auto,
   );
   const source = validSource(storedSource, sendSources);
+  // Echo: the word is heard, not shown, then keyed back
+  const echo = source === Sources.Echo;
 
   useEffect(() => {
     setQuizSource(source);
@@ -105,6 +111,7 @@ export const Send = () => {
           sources={sendSources}
           setSource={setSource}
           unlocked={unlocked}
+          spedUp={spedUp}
           unlockLimitReached={unlockLimitReached}
         />
 
@@ -131,7 +138,19 @@ export const Send = () => {
                   labels={
                     source === Sources.Prosigns ? prosignLabels : undefined
                   }
+                  hidden={echo}
                 />
+              </div>
+            )}
+            {echo && !resting && word !== undefined && (
+              <div className="quiz__content__action-buttons">
+                <button
+                  className="btn btn--outlined"
+                  onClick={() => playMorse(alphaToMorse(word))}
+                >
+                  <SpeakerLineIcon />
+                  <span>Hear it again</span>
+                </button>
               </div>
             )}
             {timing && timing.tips.length > 0 && !resting && (
@@ -144,7 +163,10 @@ export const Send = () => {
       <div className="quiz__bottom">
         <MorseKeys
           hint={
-            phase === "guess" && word !== undefined && letterIndex !== undefined
+            phase === "guess" &&
+            !echo &&
+            word !== undefined &&
+            letterIndex !== undefined
               ? alphaToMorse(word.charAt(letterIndex).toUpperCase())
               : undefined
           }
@@ -200,6 +222,8 @@ const sourceGlyphs: Record<Sources, string> = {
   [Sources.Numbers]: "123",
   [Sources.Abbreviations]: "73",
   [Sources.Prosigns]: "AR",
+  [Sources.Callsigns]: "K1A",
+  [Sources.Echo]: "↩",
   [Sources.Focus]: "",
 };
 
@@ -213,6 +237,9 @@ const sourceDescs: Record<Sources, string> = {
   [Sources.Numbers]: "Groups of digits",
   [Sources.Abbreviations]: "Ham radio shorthand",
   [Sources.Prosigns]: "AR, AS, BT, KN and SK",
+  [Sources.Callsigns]:
+    "Radio callsigns. In Receive, the speed rises as you copy them",
+  [Sources.Echo]: "Hear a word, then key it back",
   [Sources.Focus]: "The characters you picked to work on",
 };
 
@@ -226,6 +253,8 @@ interface QuizSelectProps {
   unlocked?: string;
   // No more new characters this session
   unlockLimitReached?: boolean;
+  // With everything unlocked, the speed step taken this session
+  spedUp?: string;
 }
 
 export const QuizSelect = ({
@@ -236,6 +265,7 @@ export const QuizSelect = ({
   sources,
   unlocked,
   unlockLimitReached,
+  spedUp,
 }: QuizSelectProps) => {
   const { selectedMode, stats } = useContext(MorseContext);
   const { progress } = useProgress();
@@ -243,6 +273,12 @@ export const QuizSelect = ({
   const lessonLevel = progress.lesson[skill];
   const unlockedChars = lessonChars(lessonLevel);
   const newest = unlockedChars[unlockedChars.length - 1];
+  // Send picked up from Receive and hasn't been practiced at this level yet
+  const headStart =
+    skill === "send" &&
+    lessonLevel > minLesson &&
+    lessonLevel === sendStartLevel(progress.lesson.receive) &&
+    (progress.send[newest]?.attempts ?? 0) === 0;
   const knownInPlay = unlockedChars.filter(
     (char) => charMastery(progress, skill, char) === "known",
   ).length;
@@ -314,7 +350,12 @@ export const QuizSelect = ({
 
       {source === Sources.Auto && (
         <div className="quiz-lesson">
-          {unlockLimitReached ? (
+          {spedUp ? (
+            <span className="quiz-lesson__unlocked">
+              Faster this session: <b>{spedUp}</b>. The next step comes next
+              time.
+            </span>
+          ) : unlockLimitReached ? (
             <span className="quiz-lesson__unlocked">
               Two new characters this session. The next comes next time, once
               these have settled.
@@ -322,6 +363,10 @@ export const QuizSelect = ({
           ) : unlocked ? (
             <span className="quiz-lesson__unlocked">
               New character this session: <b>{unlocked}</b>
+            </span>
+          ) : headStart ? (
+            <span>
+              You know these by ear from Receive, so Send starts with them too.
             </span>
           ) : (
             <span>

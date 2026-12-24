@@ -11,9 +11,21 @@ interface Props {
   letterIndex?: number | undefined;
   // Shown in place of a character, e.g. "AR" for a prosign
   labels?: Record<string, string>;
+  // Characters not yet answered stay hidden (copied by ear), from screen
+  // readers too
+  hidden?: boolean;
+  // The speed to play a character at, when tapped
+  unitTime?: number;
 }
 
-export const Word = ({ word, guess, letterIndex, labels }: Props) => {
+export const Word = ({
+  word,
+  guess,
+  letterIndex,
+  labels,
+  hidden,
+  unitTime,
+}: Props) => {
   const { playMorse, isPlaying } = useAudioContext();
 
   let letterSize = "sm";
@@ -27,7 +39,12 @@ export const Word = ({ word, guess, letterIndex, labels }: Props) => {
   }
 
   return (
-    <div className={`word word--size-${letterSize}`}>
+    <div
+      className={clsx(
+        `word word--size-${letterSize}`,
+        hidden && "word--hidden",
+      )}
+    >
       {word.length > 0 &&
         word.split("").map((letter, i) => {
           let statusClass = "";
@@ -44,9 +61,16 @@ export const Word = ({ word, guess, letterIndex, labels }: Props) => {
             }
           }
 
+          // Hidden until answered; a wrong guess shows it (see Word.scss)
+          const concealed =
+            hidden &&
+            letterIndex !== undefined &&
+            (i > letterIndex ||
+              (i === letterIndex && statusClass !== "incorrect"));
+
           if (letter === " ") {
             return (
-              <div key={i} className="slash">
+              <div key={i} className="slash" aria-hidden={hidden || undefined}>
                 /
               </div>
             );
@@ -64,11 +88,20 @@ export const Word = ({ word, guess, letterIndex, labels }: Props) => {
               onClick={() => {
                 if (i !== letterIndex) return;
 
-                playMorse(alphaToMorse(letter));
+                playMorse(alphaToMorse(letter), { unitTime });
               }}
               disabled={isPlaying !== undefined}
+              aria-label={
+                concealed
+                  ? i === letterIndex
+                    ? "Current character, tap to hear it"
+                    : "Character to come"
+                  : undefined
+              }
             >
-              <span>{labels?.[letter] ?? letter}</span>
+              <span aria-hidden={concealed || undefined}>
+                {labels?.[letter] ?? letter}
+              </span>
             </button>
           );
         })}
