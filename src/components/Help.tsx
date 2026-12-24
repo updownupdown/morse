@@ -26,7 +26,46 @@ export const Help = () => {
 
   return (
     <div className="info">
+      <section className="info__auto" aria-labelledby="guide-auto">
+        <h2 id="guide-auto">How Auto practice works</h2>
+        <p>
+          Auto teaches the 40 characters in Koch order, starting with K and M.
+          Start with Receive: hearing a character comes before sending it, and
+          Send starts with the characters you already know by ear (a few behind
+          your Receive level).
+        </p>
+        <ul>
+          <li>
+            <b>A new character</b> comes in once the newest one is right 85% of
+            the time over at least 8 tries, and your last 50 answers are 90%
+            right. At most two come in a session, so each one can settle.
+          </li>
+          <li>
+            <b>Known</b> means right at least 85% of the time and answered
+            within 3 seconds. Slow characters come up more often but never hold
+            back the next one.
+          </li>
+          <li>
+            <b>Mix-ups</b>: when you take one character for another, like K for
+            R, Auto drills the two side by side. Learn &gt; Progress lists them.
+          </li>
+          <li>
+            <b>Review</b>: characters you haven't practiced for a few days come
+            back more often, even ones you know.
+          </li>
+          <li>
+            <b>Breaks</b> are suggested every 10 minutes. Short, regular
+            sessions work better than long ones.
+          </li>
+          <li>
+            <b>After all 40</b>, Auto narrows the extra spacing and then raises
+            the speed one step a session, while your accuracy stays at 90%.
+          </li>
+        </ul>
+      </section>
+
       <div className="info__row">
+        <h2>Morse timing</h2>
         <p>
           Morse code is made of "dits" (dots) and "dahs" (dashes). A "dit" is
           one unit long, with the duration of a unit depending on the speed at

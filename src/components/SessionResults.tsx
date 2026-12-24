@@ -139,8 +139,11 @@ export const SessionResults = ({
 };
 
 // Live readouts while a session runs
-export const SessionMeters = () => {
-  const { stats, receiving, speed, speedLabel } = useFigures();
+// `wpm` stands in for the usual listening speed (e.g. the callsign trainer's)
+export const SessionMeters = ({ wpm }: { wpm?: number }) => {
+  const figures = useFigures();
+  const { stats, receiving, speedLabel } = figures;
+  const speed = wpm ?? figures.speed;
   const s = stats;
   const answered = s ? s.correct + s.incorrect : 0;
   // Recent accuracy, once there's some: it moves with how you're doing now

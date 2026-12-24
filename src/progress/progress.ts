@@ -10,6 +10,17 @@ export type CharStat = {
   score: number;
   // Recent response time in ms (thinking time, not counting the sound)
   time?: number;
+  // When it was last practised (ms since 1970)
+  last?: number;
+};
+
+// One day's answers, for the history chart
+export type DayStats = {
+  answers: number;
+  correct: number;
+  // Response times of right answers, summed, and how many
+  timeTotal: number;
+  timeCount: number;
 };
 
 export type Mastery = "new" | "learning" | "known";
@@ -23,6 +34,11 @@ export type Progress = {
   days: string[];
   // Time spent practising, in ms, by day (YYYY-MM-DD)
   practiceMs: Record<string, number>;
+  // How often one character was taken for another: "K>R" is K asked,
+  // R answered
+  mixups: Record<Skill, Record<string, number>>;
+  // Answers by day (YYYY-MM-DD), both skills together
+  history: Record<string, DayStats>;
 };
 
 // The Koch method's usual order: start with two characters at full speed,
@@ -39,7 +55,12 @@ export const defaultProgress: Progress = {
   lesson: { send: minLesson, receive: minLesson },
   days: [],
   practiceMs: {},
+  mixups: { send: {}, receive: {} },
+  history: {},
 };
+
+const isRecord = (value: unknown): value is Record<string, never> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 // Fills in anything missing from stored data (older versions, bad edits)
 export function normalizeProgress(stored: unknown): Progress {
@@ -50,13 +71,23 @@ export function normalizeProgress(stored: unknown): Progress {
       maxLesson,
     );
 
+  const receiveLesson = lesson("receive");
+
   return {
     send: p.send ?? {},
     receive: p.receive ?? {},
-    lesson: { send: lesson("send"), receive: lesson("receive") },
+    lesson: {
+      send: Math.max(lesson("send"), sendStartLevel(receiveLesson)),
+      receive: receiveLesson,
+    },
     days: Array.isArray(p.days) ? p.days : [],
     practiceMs:
       p.practiceMs && typeof p.practiceMs === "object" ? p.practiceMs : {},
+    mixups: {
+      send: isRecord(p.mixups?.send) ? p.mixups.send : {},
+      receive: isRecord(p.mixups?.receive) ? p.mixups.receive : {},
+    },
+    history: isRecord(p.history) ? p.history : {},
   };
 }
 
@@ -105,6 +136,7 @@ export function recordAttempt(
       : prev.time + (responseMs - prev.time) * timeRate
     : prev.time;
   if (time !== undefined) stat.time = Math.round(time);
+  stat.last = today.getTime();
 
   const day = dayKey(today);
   const days =
@@ -112,11 +144,85 @@ export function recordAttempt(
       ? progress.days
       : [...progress.days, day].slice(-400);
 
+  const before = progress.history[day] ?? {
+    answers: 0,
+    correct: 0,
+    timeTotal: 0,
+    timeCount: 0,
+  };
+  const history = trimDays({
+    ...progress.history,
+    [day]: {
+      answers: before.answers + 1,
+      correct: before.correct + hit,
+      timeTotal: before.timeTotal + (timed ? responseMs : 0),
+      timeCount: before.timeCount + (timed ? 1 : 0),
+    },
+  });
+
   return {
     ...progress,
     [skill]: { ...progress[skill], [key]: stat },
     days,
+    history,
   };
+}
+
+// Keeps the latest 400 days of a by-day record
+function trimDays<T>(byDay: Record<string, T>) {
+  const keys = Object.keys(byDay);
+  if (keys.length <= 400) return byDay;
+  const kept = { ...byDay };
+  keys
+    .sort()
+    .slice(0, keys.length - 400)
+    .forEach((k) => delete kept[k]);
+  return kept;
+}
+
+// ========== Mix-ups ========== //
+// Logs one character taken for another
+export function recordMixup(
+  progress: Progress,
+  skill: Skill,
+  asked: string,
+  answered: string,
+): Progress {
+  const a = asked.toUpperCase();
+  const b = answered.toUpperCase();
+  if (a === b) return progress;
+  const key = `${a}>${b}`;
+  const own = progress.mixups[skill];
+  return {
+    ...progress,
+    mixups: {
+      ...progress.mixups,
+      [skill]: { ...own, [key]: (own[key] ?? 0) + 1 },
+    },
+  };
+}
+
+export type Mixup = { pair: [string, string]; count: number };
+
+// Pairs mixed up, whichever way round, the most frequent first.
+// Limited to `chars` when given (e.g. the ones in the current lesson).
+export function topMixups(
+  progress: Progress,
+  skill: Skill,
+  chars?: string[],
+): Mixup[] {
+  const pairs = new Map<string, Mixup>();
+  Object.entries(progress.mixups[skill]).forEach(([key, count]) => {
+    const [a, b] = key.split(">");
+    if (!a || !b) return;
+    if (chars && !(chars.includes(a) && chars.includes(b))) return;
+    const pair: [string, string] = a < b ? [a, b] : [b, a];
+    const id = pair.join("");
+    const entry = pairs.get(id) ?? { pair, count: 0 };
+    entry.count += count;
+    pairs.set(id, entry);
+  });
+  return [...pairs.values()].sort((x, y) => y.count - x.count);
 }
 
 // Usually right lately, over enough tries (speed aside)
@@ -202,6 +308,13 @@ export function lessonChars(level: number) {
   return kochOrder.slice(0, Math.min(Math.max(level, minLesson), maxLesson));
 }
 
+// Send keeps up with Receive: characters you know by ear start a few
+// lessons behind, rather than from K and M again
+export const sendHeadStart = 3;
+export function sendStartLevel(receiveLevel: number) {
+  return Math.min(Math.max(receiveLevel - sendHeadStart, minLesson), maxLesson);
+}
+
 // The character the next lesson would add, if any
 export function nextLessonChar(level: number): string | undefined {
   return kochOrder[level];
@@ -218,12 +331,51 @@ export function advanceLesson(
     return { progress, unlocked: undefined };
   }
 
+  const lesson = { ...progress.lesson, [skill]: level + 1 };
+  if (skill === "receive") {
+    lesson.send = Math.max(lesson.send, sendStartLevel(lesson.receive));
+  }
+
   return {
-    progress: {
-      ...progress,
-      lesson: { ...progress.lesson, [skill]: level + 1 },
-    },
+    progress: { ...progress, lesson },
     unlocked: kochOrder[level],
+  };
+}
+
+// ========== Speed ladder ========== //
+// Once every character is unlocked, Auto keeps going: first the extra
+// space between characters shrinks, then the speed goes up 1 WPM at a time
+export const ladderTopWPM = 40;
+
+export interface SpeedStep {
+  unitTime: number;
+  farnsworth: number;
+  // In words, e.g. "Spacing 2x" or "21 WPM"
+  label: string;
+}
+
+export function nextSpeedStep(
+  unitTime: number,
+  farnsworth: number,
+): SpeedStep | undefined {
+  if (farnsworth > 1) {
+    const next = farnsworth - 1;
+    return {
+      unitTime,
+      farnsworth: next,
+      label: next === 1 ? "Standard spacing" : `Spacing ${next}x`,
+    };
+  }
+
+  const wpm = Math.round(1200 / unitTime);
+  if (wpm >= ladderTopWPM) return undefined;
+  // Unit time moves in 2 ms steps, so aim for the next whole WPM
+  const target = wpm + 1;
+  const next = Math.min(Math.round(1200 / target / 2) * 2, unitTime - 2);
+  return {
+    unitTime: next,
+    farnsworth: 1,
+    label: `${Math.round(1200 / next)} WPM`,
   };
 }
 
@@ -261,7 +413,8 @@ export function unlockStatus(
   const level = progress.lesson[skill];
   const next = kochOrder[level];
   const newest = kochOrder[level - 1];
-  if (!next) return "Every character unlocked";
+  if (!next)
+    return "Every character unlocked. Keep recent accuracy at 90%+ and Auto speeds up a step each session";
 
   const stat = progress[skill][newest];
   const attempts = stat?.attempts ?? 0;
@@ -285,11 +438,23 @@ export function rollingAccuracy(results: boolean[]) {
 }
 
 // ========== Adaptive picking ========== //
-// Weak and unseen characters come up more often
-export function charWeight(stat: CharStat | undefined) {
+const dayMs = 24 * 60 * 60 * 1000;
+
+// Whole days since a character was last practised
+export function daysSince(stat: CharStat | undefined, now = Date.now()) {
+  return stat?.last === undefined
+    ? undefined
+    : Math.floor((now - stat.last) / dayMs);
+}
+
+// Weak and unseen characters come up more often, and so do ones not
+// practised for a while, known or not, so they don't fade
+export function charWeight(stat: CharStat | undefined, now = Date.now()) {
   if (!stat || stat.attempts === 0) return 3;
+  const away = daysSince(stat, now) ?? 0;
+  const review = away >= 7 ? 2 : away >= 3 ? 1 : 0;
   // Slow characters come up more, as do the ones often missed
-  return 1 + 3 * (1 - stat.score) + (isSlow(stat) ? 1.5 : 0);
+  return 1 + 3 * (1 - stat.score) + (isSlow(stat) ? 1.5 : 0) + review;
 }
 
 // Weighted order without repeats: weak characters tend to come first
@@ -344,6 +509,8 @@ export function buildLesson(
   words: string[],
   groups: number,
   random: () => number = Math.random,
+  // A pair often mixed up: one group sets the two side by side
+  mixup?: [string, string],
 ) {
   const chars = lessonChars(level);
   const newest = chars[chars.length - 1];
@@ -369,6 +536,15 @@ export function buildLesson(
   // The newest character always appears at least once
   if (!set.some((item) => item.includes(newest))) {
     set[0] = newest + set[0].slice(1);
+  }
+
+  if (mixup && groups > 1) {
+    let group = "";
+    for (let j = 0; j < 6; j++) group += mixup[random() < 0.5 ? 0 : 1];
+    // Both of them, at least once
+    if (!group.includes(mixup[0])) group = mixup[0] + group.slice(1);
+    if (!group.includes(mixup[1])) group = group.slice(0, -1) + mixup[1];
+    set[set.length - 1] = group;
   }
 
   return set;

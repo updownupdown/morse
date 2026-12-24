@@ -132,7 +132,7 @@
   // The letter being asked stays hidden, so it's copied by ear; the hint
   // lights its key instead (see Keyboard). A wrong guess shows the answer,
   // unless hints are off.
-  .app--mode-receive & {
+  &.word--hidden {
     .letter--empty span,
     .letter--current span {
       opacity: 0;
@@ -143,7 +143,7 @@
     }
   }
 
-  .app--hints-off.app--mode-receive & {
+  .app--hints-off &.word--hidden {
     .letter--incorrect span {
       opacity: 0;
       animation: none;

@@ -1,10 +1,12 @@
 import { words } from "./words";
 import { digits, punctuation, letters } from "./chars";
-import { sentences } from "./sentences";
+import { callsign, sentences } from "./sentences";
 import { prosignChars } from "./alphaToMorse";
 import { abbreviations } from "./abbreviations";
 import {
   buildLesson,
+  lessonChars,
+  topMixups,
   kochOrder,
   pickWeighted,
   Progress,
@@ -22,6 +24,9 @@ export enum Sources {
   Numbers = "Numbers",
   Abbreviations = "Abbreviations",
   Prosigns = "Prosigns",
+  Callsigns = "Callsigns",
+  // Send: hear it, then key it back
+  Echo = "Echo",
   // The characters picked out to work on (see focusChars)
   Focus = "Focus",
 }
@@ -33,12 +38,14 @@ export const drillSources = [
   Sources.Numbers,
   Sources.SpecialChars,
   Sources.Prosigns,
+  Sources.Callsigns,
   Sources.Words,
   Sources.Pangrams,
   Sources.Abbreviations,
 ];
 export const sendSources = [
   Sources.Auto,
+  Sources.Echo,
   ...drillSources,
   Sources.Practice,
   Sources.Focus,
@@ -105,6 +112,8 @@ export const batchQty: Record<Sources, number> = {
   [Sources.Numbers]: 3,
   [Sources.Abbreviations]: 5,
   [Sources.Prosigns]: 8,
+  [Sources.Callsigns]: 5,
+  [Sources.Echo]: 5,
   [Sources.Focus]: 6,
 };
 
@@ -122,7 +131,10 @@ export function sourceChars(source: Sources): string[] {
     case Sources.Numbers:
       return digits;
     case Sources.Abbreviations:
+    case Sources.Callsigns:
       return [...letters, ...digits];
+    case Sources.Echo:
+      return kochOrder;
     case Sources.Prosigns:
       return prosignChars;
     case Sources.Focus:
@@ -176,6 +188,25 @@ function chunk(chars: string[], size: number) {
   return chunks;
 }
 
+// Echo: short words made only of characters you've learned (by ear or by
+// key), or short groups of them early on when few words fit
+export function echoWords(progress: Progress, qty: number): string[] {
+  const level = Math.max(progress.lesson.send, progress.lesson.receive);
+  const known = new Set(lessonChars(level));
+  const fits = words
+    .map((w) => w.toUpperCase())
+    .filter((w) => w.length <= 5 && w.split("").every((c) => known.has(c)));
+  if (fits.length >= 10) return shuffle(fits).slice(0, qty);
+
+  const chars = [...known];
+  return Array.from({ length: qty }, () =>
+    Array.from(
+      { length: 1 + Math.floor(Math.random() * 3) },
+      () => chars[Math.floor(Math.random() * chars.length)],
+    ).join(""),
+  );
+}
+
 // Builds the set of words (or groups of characters) for a round.
 // Character drills lean towards the ones you find hardest.
 export function getWordSet(
@@ -187,8 +218,14 @@ export function getWordSet(
   const qty = batchQty[source];
 
   switch (source) {
-    case Sources.Auto:
-      return buildLesson(progress.lesson[skill], stats, words, qty);
+    case Sources.Auto: {
+      const level = progress.lesson[skill];
+      // A pair you've mixed up a few times gets a group of its own
+      const mixup = topMixups(progress, skill, lessonChars(level)).find(
+        (m) => m.count >= 2,
+      );
+      return buildLesson(level, stats, words, qty, Math.random, mixup?.pair);
+    }
     case Sources.Words:
       return shuffle(words).slice(0, qty);
     case Sources.Pangrams:
@@ -208,6 +245,10 @@ export function getWordSet(
       return Array.from({ length: qty }, () =>
         pickWeighted(prosignChars, stats),
       );
+    case Sources.Callsigns:
+      return Array.from({ length: qty }, () => callsign());
+    case Sources.Echo:
+      return echoWords(progress, qty);
     case Sources.Focus: {
       const focus = readFocusChars();
       if (focus.length === 0) return [];

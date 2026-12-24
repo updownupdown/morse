@@ -7,6 +7,7 @@ import {
   normalizeProgress,
   Progress,
   recordAttempt,
+  recordMixup,
   Skill,
 } from "../progress/progress";
 
@@ -25,6 +26,8 @@ interface ProgressContextProps {
   resetProgress: () => void;
   // Add practice time (ms) to today's total
   addTime: (ms: number) => void;
+  // One character taken for another
+  recordMix: (skill: Skill, asked: string, answered: string) => void;
 }
 
 const ProgressContext = createContext<ProgressContextProps | null>(null);
@@ -69,6 +72,13 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
     [setProgress],
   );
 
+  const recordMix = useCallback(
+    (skill: Skill, asked: string, answered: string) => {
+      setProgress((prev) => recordMixup(prev, skill, asked, answered));
+    },
+    [setProgress],
+  );
+
   const resetProgress = useCallback(() => {
     setProgress(defaultProgress);
   }, [setProgress]);
@@ -80,8 +90,9 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({
       completeLesson,
       resetProgress,
       addTime,
+      recordMix,
     }),
-    [progress, record, completeLesson, resetProgress, addTime],
+    [progress, record, completeLesson, resetProgress, addTime, recordMix],
   );
 
   return (
